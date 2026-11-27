@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Onbrand: brand-aware Instagram content creator
 
-## Getting Started
+Enter a website, and Onbrand learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts and five-slide carousels that look like the brand made them.
 
-First, run the development server:
+## Quick start
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the values below
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 1. Supabase
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Run `supabase/migrations/20261125000000_init.sql` in the Supabase SQL editor, or use `supabase db push`. It creates the tables, RLS policies, the `reserve_usage` function and the private `creatives` storage bucket.
+2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and **`SUPABASE_SECRET_KEY`** (server only).
+3. Under Auth → URL Configuration, add `http://localhost:3000/auth/callback` (and your production URL) to the redirect allow-list. Email + password and magic links both work out of the box.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 2. Text generation (Gemini by default)
 
-## Learn More
+Set `GEMINI_API_KEY`; a free key from Google AI Studio works. The default model is `gemini-3.8-flash`, changeable with `GEMINI_TEXT_MODEL` and `GEMINI_FAST_MODEL`.
 
-To learn more about Next.js, take a look at the following resources:
+The text layer lives in `lib/ai/llm.ts`. It sends each request with a JSON schema, parses the reply and validates it with Zod. When validation fails, it retries once and feeds the errors back to the model. It backs off on rate limits, following Gemini's suggested retry delay, and limits how many calls run at once (`TEXT_CONCURRENCY`). To switch back to OpenAI, set `TEXT_GENERATION_PROVIDER=openai` and `OPENAI_API_KEY`. To add another provider, implement `TextProvider` (`lib/ai/text/`) and register it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+On the free tier, Google may use your prompts to improve its products, and per-minute and per-day request limits apply.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 3. Security
 
-## Deploy on Vercel
+Set `GUEST_TOKEN_SECRET` to a random string of 32 characters or more. It signs guest ids and hashes IP addresses.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 4. Image generation (Cloudflare Workers AI by default)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Run `supabase/migrations/20261127000000_image_generation.sql`. It adds image usage tracking, the `generated_images` log and the `reserve_image_quota` rate-limit function.
+2. Set `IMAGE_GENERATION_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (with Workers AI permission) and `CLOUDFLARE_IMAGE_MODEL` (default `@cf/black-forest-labs/flux-2-klein-4b`).
+3. Run `npm run test:image -- /tmp` to make one live call and save the result.
+
+The image code lives in `lib/images/`. `service.ts` handles rate limits, usage records, concurrency, retries, base64 decoding/validation and Storage uploads. `registry.ts` picks the provider. To add Gemini, fal.ai or another FLUX host, implement `ImageProvider` and register it. Set `IMAGE_GENERATION_PROVIDER=openai` to use OpenAI images instead.
+
+### 5. Optional: Firecrawl
+
+With `FIRECRAWL_API_KEY` set, pages are fetched through Firecrawl, which handles JavaScript-heavy and bot-protected sites. Without it, a built-in crawler with SSRF protection is used.
+
+## How it works
+
+```
+URL → crawl (SSRF-safe) → brand analysis (Gemini, vision) → brand profile (editable) → 5 ideas
+    → creative directions ×3 (distinct layouts) → proofread → image generation (no text)
+    → render text/logo/colors with Satori at 1080×1350 → validate → Supabase Storage
+```
+
+- **Hybrid rendering.** Image models only produce text-free imagery. All typography is typeset by `lib/render`, which uses Satori, Sharp and the brand's Google Fonts. Line breaks are measured with the actual font file, so text can never clip.
+- **Validation.** Every design is checked for exact dimensions, WCAG contrast (scrim strength over photos is computed from the image pixels), text fit and palette use. An AI proofreading pass also runs on all copy. The results appear as badges in the UI.
+- **Five layout families:** immersive, split, editorial, bold and card. The three concepts in a request always use different families, tones and storytelling.
+- **Background jobs.** Scans and generations run in `after()` and track honest, step-by-step progress in the `jobs` table. The UI polls that table. Stuck jobs are failed automatically, and failed generations refund their usage.
+
+## Usage limits
+
+| | Guest (no account) | Signed-in |
+|---|---|---|
+| Website scan | ✓ (IP-limited) | ✓ |
+| Content ideas | ✓ | ✓ |
+| Single posts | 2 total | ✓ |
+| Concepts per request | `GUEST_CONCEPTS_PER_REQUEST` (1) | 3 |
+| Carousels, regenerate, library | n/a | ✓ |
+
+Limits are enforced server-side by the atomic `reserve_usage` Postgres function. Guests are limited per signed guest cookie **and** per hashed IP per day, so clearing cookies does not reset the limit. When a guest signs up, their brand and posts move to the new account. Every limit can be changed with an environment variable (see `.env.example`).
+
+## Scripts
+
+```bash
+npm run typecheck
+npm run lint
+npm run test:crawl -- example.com             # crawl + SSRF checks against a live site
+npm run test:render -- /tmp/out                 # render all layout families to PNGs (no API keys needed)
+```
+
+## Project map
+
+- `app/`: pages (landing, `/scan/[jobId]`, `/brand`, `/create`, `/create/[id]`, `/dashboard`, `/library`, `/login`) and API routes (`app/api/*`)
+- `lib/crawl`: crawler, HTML/CSS brand-asset extraction
+- `lib/ai`: brand analysis, ideas, creative direction + proofreading, image generation
+- `lib/render`: fonts, color/contrast, text fitting, layout templates, renderer
+- `lib/pipeline`: background scan and generation jobs
+- `lib/security`: URL validation, SSRF-safe fetch, guest identity
+- `supabase/migrations`: schema, RLS and storage

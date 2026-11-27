@@ -7,7 +7,10 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Native/parsing libraries used by the server-side renderer.
+  serverExternalPackages: ["sharp", "satori", "opentype.js"],
   turbopack: {
+    root: __dirname,
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
