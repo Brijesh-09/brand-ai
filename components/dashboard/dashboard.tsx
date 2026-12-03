@@ -161,7 +161,7 @@ export function Dashboard() {
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-sm font-medium leading-snug">{i.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {i.pillar} · {i.suggestedFormat === "carousel" ? "Carousel" : "Single"}
+                      {i.pillar} · {({ single: "Single", carousel: "Carousel", story: "Story", reel: "Reel" } as Record<string, string>)[i.suggestedFormat] ?? "Single"}
                     </span>
                   </span>
                   <ArrowRight className="mt-0.5 size-4 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />

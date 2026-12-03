@@ -114,15 +114,4 @@ export async function guestIdFromCookie(): Promise<string | null> {
   return verifyGuestToken(jar.get(GUEST_COOKIE)?.value);
 }
 
-/** Column filter that scopes a query to the viewer's own rows. */
-export function ownerFilter(viewer: Viewer): { column: "user_id" | "guest_id"; value: string } {
-  return viewer.kind === "user"
-    ? { column: "user_id", value: viewer.userId }
-    : { column: "guest_id", value: viewer.guestId };
-}
-
-export function ownerColumns(viewer: Viewer) {
-  return viewer.kind === "user"
-    ? { user_id: viewer.userId, guest_id: null }
-    : { user_id: null, guest_id: viewer.guestId };
-}
+export { ownerColumns, ownerFilter } from "@/lib/owner";

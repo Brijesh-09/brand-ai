@@ -1,6 +1,6 @@
-# Onbrand: brand-aware Instagram content creator
+# Lumora: brand-aware Instagram content creator
 
-Enter a website, and Onbrand learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts and five-slide carousels that look like the brand made them.
+Enter a website, and Lumora learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts, five-slide carousels, 9:16 stories and short motion reels that look like the brand made them.
 
 ## Quick start
 
@@ -36,9 +36,19 @@ Set `GUEST_TOKEN_SECRET` to a random string of 32 characters or more. It signs g
 
 The image code lives in `lib/images/`. `service.ts` handles rate limits, usage records, concurrency, retries, base64 decoding/validation and Storage uploads. `registry.ts` picks the provider. To add Gemini, fal.ai or another FLUX host, implement `ImageProvider` and register it. Set `IMAGE_GENERATION_PROVIDER=openai` to use OpenAI images instead.
 
-### 5. Optional: Firecrawl
+### 5. Stories and reels
+
+Run `supabase/migrations/20261130000000_story_reel_formats.sql`. It allows the `story` and `reel` formats and lets the storage bucket hold MP4 files.
+
+Reels are rendered by `lib/video` using the bundled `ffmpeg-static` binary (override it with `FFMPEG_PATH`). Each scene is an AI image with a slow camera move. Its text is typeset in the brand fonts and animated in, and the scenes cross-fade into an H.264 MP4 of about 9 seconds at 1080×1920. `REEL_SCENES` sets the number of scenes (default 3). `VIDEO_PROVIDER` selects the renderer: `motion` is the only one today, and an AI video model can be added later.
+
+### 6. Optional: Firecrawl
 
 With `FIRECRAWL_API_KEY` set, pages are fetched through Firecrawl, which handles JavaScript-heavy and bot-protected sites. Without it, a built-in crawler with SSRF protection is used.
+
+## Design engine
+
+Content is designed by the theme-based design engine in `lib/design/`, which has 10 themes, 10 compositions, an AI creative director, a visual asset engine and automated design QA with targeted fixes. See [docs/design-engine.md](docs/design-engine.md). Preview every theme offline with `npm run test:themes -- /tmp/out`, and run real jobs against your project with `npm run dev:generate -- --format reel`.
 
 ## How it works
 
@@ -83,3 +93,7 @@ npm run test:render -- /tmp/out                 # render all layout families to 
 - `lib/pipeline`: background scan and generation jobs
 - `lib/security`: URL validation, SSRF-safe fetch, guest identity
 - `supabase/migrations`: schema, RLS and storage
+
+## Content strategy and trends
+
+Ideas come from goal playbooks, a library of 35 content patterns, a seasonal calendar and free live trend sources (Google Trends, Google News RSS). They are ranked on brand relevance, goal fit, timeliness and originality, and the selected idea's strategy is passed to the design engine. The **Trending now** page (`/trends`) shows personalised picks you can turn into a post, story or reel in one click. See [docs/strategy-engine.md](docs/strategy-engine.md). Run `npm run test:strategy` for an offline check.

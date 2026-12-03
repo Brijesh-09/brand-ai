@@ -1,6 +1,6 @@
 export type LibraryItem = {
   id: string;
-  format: "single" | "carousel";
+  format: "single" | "carousel" | "story" | "reel";
   topic: string;
   status: string;
   createdAt: string;

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { config } from "@/lib/config";
-import { ConceptDirectionSchema, LAYOUTS, type BrandProfile, type ConceptDirection, type LayoutFamily } from "@/lib/schemas";
+import { ConceptDirectionSchema, LAYOUTS, type BrandProfile, type ConceptDirection, type ContentFormat, type LayoutFamily } from "@/lib/schemas";
 import { goalById } from "@/lib/goals";
 import { brandBrief, CONTENT_PRINCIPLES } from "./ideas";
 import { structured } from "./llm";
@@ -32,7 +32,17 @@ const IMAGE_RULES = `Image prompt rules:
 - No real people's identities or celebrity likenesses. People are fine as generic models.
 - Mention where negative space should be, according to the layout.`;
 
-function formatRules(format: "single" | "carousel", imagesPerConcept: number) {
+function formatRules(format: ContentFormat, imagesPerConcept: number) {
+  if (format === "story") {
+    return `Format: Instagram STORY (vertical 9:16, 1080x1920), seen full-screen for about 5 seconds between friends' stories. Each concept has exactly 1 slide with role "cover" and useImage true. imagePrompts has exactly 1 VERTICAL (portrait) prompt.
+Stories are more personal and immediate than feed posts: a single bold thought, a quick tip, a behind-the-scenes moment, a this-or-that, or a question that invites a reply. Headline max 8 words; body max 16 words or null. Copy must be readable in 2 seconds.`;
+  }
+  if (format === "reel") {
+    const n = config.limits.reelScenes;
+    return `Format: Instagram REEL (vertical 9:16 video, about ${n * 3} seconds). Each concept has exactly ${n} slides, each slide is one SCENE of about 3 seconds, every scene has useImage true, and imagePrompts has exactly ${n} VERTICAL prompts (one per scene, in order) that feel like consecutive shots of one short film: consistent subject, light and color grade, with varied framing (wide, detail, close-up) and a sense of motion.
+Scene 1 (role "cover") is the hook and must stop the scroll within the first second: max 6 words, body null. Middle scenes (role "point") each carry one beat of the story in max 8 words, optional body max 12 words. The last scene (role "cta") lands the payoff or takeaway in max 8 words, no sales pitch, no button text.
+On-screen text appears over moving footage, so keep it short and punchy. No bullets or stats in reels.`;
+  }
   if (format === "single") {
     return `Format: single Instagram post (1080x1350). Each concept has exactly 1 slide with role "cover" and useImage true (except the "bold" layout, where useImage may be true for a small circular accent). imagePrompts has exactly 1 prompt.`;
   }
@@ -46,7 +56,7 @@ export type DirectionRequest = {
   profile: BrandProfile;
   topic: string;
   angle?: string | null;
-  format: "single" | "carousel";
+  format: ContentFormat;
   count: number;
   avoid?: { name: string; layout: LayoutFamily; direction: string }[];
   goal?: string | null;
@@ -98,7 +108,7 @@ Number of concepts: ${req.count}${avoidText}`,
  * Stats must come from the brand facts. A figure the model can't source (e.g. "100%", "3x")
  * is removed and the slide becomes a normal point, so we never publish invented numbers.
  */
-function dropUnsupportedStats(c: ConceptDirection, profile: BrandProfile, topic: string): ConceptDirection {
+export function dropUnsupportedStats<T extends ConceptDirection>(c: T, profile: BrandProfile, topic: string): T {
   const facts = `${JSON.stringify(profile)} ${topic}`.toLowerCase();
   const slides = c.slides.map((s) => {
     if (s.role !== "stat" && !s.stat) return s;
@@ -114,7 +124,7 @@ function dropUnsupportedStats(c: ConceptDirection, profile: BrandProfile, topic:
 }
 
 /** Make sure concepts use different layouts and the slide structure matches the format. */
-function enforceDistinct(concepts: ConceptDirection[], format: "single" | "carousel", taken: LayoutFamily[]): ConceptDirection[] {
+function enforceDistinct(concepts: ConceptDirection[], format: ContentFormat, taken: LayoutFamily[]): ConceptDirection[] {
   const used = new Set<LayoutFamily>(taken);
   const tones: ConceptDirection["tone"][] = ["brand", "light", "dark"];
   return concepts.map((c, i) => {
@@ -123,7 +133,12 @@ function enforceDistinct(concepts: ConceptDirection[], format: "single" | "carou
     used.add(layout);
 
     let slides = c.slides;
-    if (format === "single") {
+    if (format === "reel") {
+      const n = config.limits.reelScenes;
+      slides = slides.slice(0, n);
+      while (slides.length < n) slides.push({ role: "point", kicker: null, headline: c.name, body: null, bullets: null, stat: null, useImage: true });
+      slides = slides.map((s, j) => ({ ...s, role: j === 0 ? "cover" : j === n - 1 ? "cta" : "point", useImage: true, bullets: null, stat: null, body: j === 0 ? null : s.body }));
+    } else if (format === "single" || format === "story") {
       slides = [{ ...(slides[0] ?? { kicker: null, body: null, bullets: null, stat: null }), role: "cover", useImage: true, headline: slides[0]?.headline ?? c.name }];
     } else {
       slides = slides.slice(0, 5);
@@ -174,15 +189,16 @@ const ProofSchema = z.object({
       caption: z.string(),
       cta: z.string().nullable(),
       notes: z.array(z.string()).describe("Short notes on what was corrected; empty if nothing"),
+      claims: z.array(z.string()).describe("Unsupported business claims you removed or softened (e.g. invented awards, numbers, guarantees); empty if none"),
     }),
   ),
 });
 
 /**
- * Proofreading pass: fixes spelling, grammar and brand-name spelling without rewriting the copy.
- * Returns corrected directions plus notes per concept.
+ * Proofreading + claim check in one call: fixes spelling/grammar/brand name, and removes or
+ * softens business claims that the brand facts don't support. Returns notes per concept.
  */
-export async function proofread(directions: ConceptDirection[], profile: BrandProfile, user?: string) {
+export async function proofread<T extends ConceptDirection>(directions: T[], profile: BrandProfile, user?: string, verifiedContext?: string | null): Promise<{ direction: T; notes: string[]; changed: boolean; claims: string[]; checked: boolean }[]> {
   const payload = directions.map((d) => ({
     slides: d.slides.map((s) => ({ kicker: s.kicker, headline: s.headline, body: s.body, bullets: s.bullets, stat: s.stat })),
     caption: d.caption,
@@ -194,17 +210,22 @@ export async function proofread(directions: ConceptDirection[], profile: BrandPr
       structured({
         schema: ProofSchema,
         name: "proofread",
-        system: `You are a meticulous proofreader. Fix only spelling, grammar, punctuation and capitalisation mistakes, and make sure the brand name is spelled exactly "${profile.businessName}".
-Keep the meaning, length, structure, and style identical. Do not add or remove slides, items or emojis. Keep null values null. Return the same number of concepts and slides.`,
-        input: JSON.stringify({ concepts: payload }),
+        system: `You are a meticulous proofreader and fact checker for a brand's social posts.
+1. Fix spelling, grammar, punctuation and capitalisation mistakes, and make sure the brand name is spelled exactly "${profile.businessName}".
+2. Check every business claim against the BRAND FACTS. If copy states something not supported by them (awards, years in business, numbers, prices, guarantees, client names, locations, certifications, superlatives like "the best in Mumbai"), rewrite that phrase to a truthful, softer version and list it in "claims". Opinions, tips and general industry knowledge are fine.${verifiedContext ? `
+3. The post may reference the VERIFIED CONTEXT, but only by what it states. If copy attributes details to it that it does not state (what a report, forecast, event or trend says, any numbers or findings), soften it to a truthful phrasing and list it in "claims".` : ""}
+Otherwise keep the meaning, length, structure and style identical. Do not add or remove slides, items or emojis. Keep null values null. Return the same number of concepts and slides.`,
+        input: `BRAND FACTS:\n${brandBrief(profile)}${verifiedContext ? `\n\nVERIFIED CONTEXT:\n${verifiedContext}` : ""}\n\nCOPY:\n${JSON.stringify({ concepts: payload })}`,
         tier: "fast",
         user,
       }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`proofreading exceeded ${budget}ms`)), budget)),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`proofreading exceeded ${budget}ms`)), budget).unref();
+      }),
     ]);
     return directions.map((d, i) => {
       const fixed = res.concepts[i];
-      if (!fixed || fixed.slides.length !== d.slides.length) return { direction: d, notes: [] as string[], changed: false };
+      if (!fixed || fixed.slides.length !== d.slides.length) return { direction: d, notes: [] as string[], changed: false, claims: [] as string[], checked: false };
       const slides = d.slides.map((s, j) => ({
         ...s,
         kicker: fixed.slides[j].kicker,
@@ -214,10 +235,10 @@ Keep the meaning, length, structure, and style identical. Do not add or remove s
         stat: fixed.slides[j].stat,
       }));
       const changed = JSON.stringify(slides) !== JSON.stringify(d.slides) || fixed.caption !== d.caption;
-      return { direction: { ...d, slides, caption: fixed.caption || d.caption, cta: fixed.cta }, notes: fixed.notes.slice(0, 6), changed };
+      return { direction: { ...d, slides, caption: fixed.caption || d.caption, cta: fixed.cta }, notes: fixed.notes.slice(0, 6), changed, claims: fixed.claims.slice(0, 6), checked: true };
     });
   } catch (err) {
     console.warn("[proofread] skipped", err);
-    return directions.map((d) => ({ direction: d, notes: ["Proofreading pass unavailable"], changed: false }));
+    return directions.map((d) => ({ direction: d, notes: ["Proofreading pass unavailable"], changed: false, claims: [], checked: false }));
   }
 }

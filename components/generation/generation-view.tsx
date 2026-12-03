@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Download, FileArchive, Loader2, Plus, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, FileArchive, ImageIcon, Loader2, Plus, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -14,10 +14,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { usePoll } from "@/hooks/use-poll";
 import { api, ApiError } from "@/lib/client/api";
 import type { JobView } from "@/lib/client/types";
-import type { ConceptView, GenerationView as Gen } from "@/lib/schemas";
+import type { ConceptView, ContentFormat, GenerationView as Gen } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "./copy-button";
 import { SlideViewer } from "./slide-viewer";
+import { VisualEditor } from "./visual-editor";
 
 type Data = Gen & { job: JobView | null };
 
@@ -36,7 +37,30 @@ const STATUS_TEXT: Record<string, string> = {
   rendering: "Typesetting and validating",
 };
 
+function imagerySummary(a: NonNullable<ConceptView["validation"]>["assets"]) {
+  if (!a) return "Imagery";
+  const ai = a.generated + a.reused;
+  const parts = [
+    a.upload ? `${a.upload} your image${a.upload > 1 ? "s" : ""}` : "",
+    a.brand ? `${a.brand} website photo${a.brand > 1 ? "s" : ""}` : "",
+    a.video ? `${a.video} video clip${a.video > 1 ? "s" : ""}` : "",
+    a.stock ? `${a.stock} stock` : "",
+    ai ? `${ai} AI image${ai > 1 ? "s" : ""}` : "",
+    a.abstract ? `${a.abstract} designed backdrop${a.abstract > 1 ? "s" : ""}` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Typography only";
+}
+
 const terminal = (s: string) => s === "succeeded" || s === "failed";
+
+const FORMAT_BADGE: Record<ContentFormat, string> = { single: "Single post", carousel: "Carousel · 5 slides", story: "Story · 9:16", reel: "Reel · video" };
+const FORMAT_NOTE: Record<ContentFormat, string> = {
+  single: "Each concept gets its own direction, imagery and layout.",
+  carousel: "Carousels take a little longer: 15 slides across 3 concepts.",
+  story: "Each story gets its own direction, imagery and layout.",
+  reel: "Reels take longest: we generate a shot per scene, then animate and encode each video.",
+};
+const isVertical = (f?: ContentFormat) => f === "story" || f === "reel";
 
 export function GenerationView() {
   const { id } = useParams<{ id: string }>();
@@ -109,6 +133,7 @@ export function GenerationView() {
   }
 
   const job = data?.job;
+  const frameCls = isVertical(data?.format) ? "aspect-[9/16] max-w-[360px]" : "aspect-[4/5] max-w-[520px]";
   const showProgress = !!data && (data.status === "queued" || data.status === "running") && !anyDone;
 
   return (
@@ -126,10 +151,29 @@ export function GenerationView() {
         {data ? (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <span className="rounded-full bg-muted px-2.5 py-1">{data.format === "carousel" ? "Carousel · 5 slides" : "Single post"}</span>
+              <span className="rounded-full bg-muted px-2.5 py-1">{FORMAT_BADGE[data.format]}</span>
               <span>{data.brandName}</span>
             </div>
             <h1 className="mt-3 max-w-3xl text-balance text-2xl font-semibold tracking-tight sm:text-3xl">{data.topic}</h1>
+            {data.strategy ? (
+              <div className="mt-3 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                {data.strategy.goal ? <span className="rounded-full border border-border px-2.5 py-1 font-medium text-foreground">{data.strategy.goal}</span> : null}
+                {data.strategy.pattern ? <span>Pattern: {data.strategy.pattern}</span> : null}
+                {data.strategy.trend ? (
+                  <span>
+                    {data.strategy.trend.kind === "seasonal" ? "Moment" : "Trend"}:{" "}
+                    {data.strategy.trend.sourceUrl ? (
+                      <a href={data.strategy.trend.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+                        {data.strategy.trend.title}
+                      </a>
+                    ) : (
+                      data.strategy.trend.title
+                    )}
+                  </span>
+                ) : null}
+                {data.strategy.objective ? <span className="basis-full">Objective: {data.strategy.objective}</span> : null}
+              </div>
+            ) : null}
           </motion.div>
         ) : (
           <div className="space-y-3">
@@ -147,7 +191,7 @@ export function GenerationView() {
               <div>
                 <p className="text-sm font-medium text-brand">Designing your content</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {data?.format === "carousel" ? "Carousels take a little longer: 15 slides across 3 concepts." : "Each concept gets its own direction, imagery and layout."} Usually 1–2 minutes.
+                  {FORMAT_NOTE[data?.format ?? "single"]} Usually 1–3 minutes.
                 </p>
                 <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
                   <motion.div className="h-full rounded-full bg-gradient-brand" animate={{ width: `${stepProgress(job.steps, job.status)}%` }} transition={{ duration: 0.8 }} />
@@ -189,10 +233,10 @@ export function GenerationView() {
                 i === active ? "border-foreground bg-background shadow-md" : "border-border/70 bg-background/60 hover:border-foreground/25",
               )}
             >
-              <span className="relative aspect-[4/5] w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-                {c.slides[0]?.url ? (
+              <span className={cn("relative w-11 shrink-0 overflow-hidden rounded-lg bg-muted", isVertical(data?.format) ? "aspect-[9/16]" : "aspect-[4/5]")}>
+                {(c.slides[0]?.posterUrl ?? c.slides[0]?.url) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.slides[0].url} alt="" className="size-full object-cover" />
+                  <img src={c.slides[0].kind === "video" ? c.slides[0].posterUrl : c.slides[0].url} alt="" className="size-full object-cover" />
                 ) : !terminal(c.status) ? (
                   <span className="shimmer absolute inset-0" />
                 ) : null}
@@ -221,9 +265,9 @@ export function GenerationView() {
             <div>
               {concept.slides.length && concept.status !== "failed" ? (
                 <div className="relative">
-                  <SlideViewer slides={concept.slides} alt={concept.name ?? "Generated post"} index={Math.min(slide, concept.slides.length - 1)} onIndex={setSlide} />
+                  <SlideViewer slides={concept.slides} alt={concept.name ?? "Generated post"} index={Math.min(slide, concept.slides.length - 1)} onIndex={setSlide} vertical={isVertical(data?.format)} />
                   {!terminal(concept.status) ? (
-                    <div className="absolute inset-x-0 top-0 mx-auto grid aspect-[4/5] w-full max-w-[520px] place-items-center rounded-[1.75rem] bg-background/55 backdrop-blur-sm">
+                    <div className={cn("absolute inset-x-0 top-0 mx-auto grid w-full place-items-center rounded-[1.75rem] bg-background/55 backdrop-blur-sm", frameCls)}>
                       <div className="glass flex items-center gap-2.5 rounded-full px-4 py-2 text-sm font-medium shadow-lg">
                         <Loader2 className="size-4 animate-spin text-brand" />
                         {STATUS_TEXT[concept.status] ?? "Working"}…
@@ -232,7 +276,7 @@ export function GenerationView() {
                   ) : null}
                 </div>
               ) : concept.status === "failed" ? (
-                <div className="mx-auto grid aspect-[4/5] w-full max-w-[520px] place-items-center rounded-[1.75rem] border border-dashed border-border bg-muted/30 p-8 text-center">
+                <div className={cn("mx-auto grid w-full place-items-center rounded-[1.75rem] border border-dashed border-border bg-muted/30 p-8 text-center", frameCls)}>
                   <div>
                     <TriangleAlert className="mx-auto size-6 text-muted-foreground" />
                     <p className="mt-3 font-medium">This concept couldn't be created</p>
@@ -245,7 +289,7 @@ export function GenerationView() {
                   </div>
                 </div>
               ) : (
-                <div className="relative mx-auto aspect-[4/5] w-full max-w-[520px] overflow-hidden rounded-[1.75rem] bg-muted ring-1 ring-black/5">
+                <div className={cn("relative mx-auto w-full overflow-hidden rounded-[1.75rem] bg-muted ring-1 ring-black/5", frameCls)}>
                   <div className="shimmer absolute inset-0" />
                   <div className="absolute inset-x-8 bottom-10 space-y-3">
                     <div className="h-5 w-24 rounded-full bg-foreground/10" />
@@ -267,12 +311,16 @@ export function GenerationView() {
               isUser={isUser}
               regenerating={regenerating === concept.id || (!terminal(concept.status) && concept.slides.length > 0)}
               onRegenerate={() => regenerate(concept)}
+              onVisualStarted={() => {
+                setRegenerating(concept.id);
+                setData((d) => (d ? { ...d, concepts: d.concepts.map((x) => (x.id === concept.id ? { ...x, status: "imaging", error: null } : x)) } : d));
+              }}
             />
           </motion.div>
         </AnimatePresence>
       ) : !data ? (
         <div className="mt-8 grid gap-10 lg:grid-cols-2">
-          <div className="shimmer mx-auto aspect-[4/5] w-full max-w-[520px] rounded-[1.75rem] bg-muted" />
+          <div className={cn("shimmer mx-auto w-full rounded-[1.75rem] bg-muted", frameCls)} />
           <div className="space-y-4">
             <div className="shimmer h-8 w-1/2 rounded-xl bg-muted" />
             <div className="shimmer h-40 rounded-2xl bg-muted" />
@@ -297,7 +345,24 @@ function Check({ ok, label, tip }: { ok: boolean; label: string; tip: string }) 
   );
 }
 
-function ConceptDetails({ concept, format, slideIndex, isUser, regenerating, onRegenerate }: { concept: ConceptView; format: "single" | "carousel"; slideIndex: number; isUser: boolean; regenerating: boolean; onRegenerate: () => void }) {
+function ConceptDetails({
+  concept,
+  format,
+  slideIndex,
+  isUser,
+  regenerating,
+  onRegenerate,
+  onVisualStarted,
+}: {
+  concept: ConceptView;
+  format: ContentFormat;
+  slideIndex: number;
+  isUser: boolean;
+  regenerating: boolean;
+  onRegenerate: () => void;
+  onVisualStarted: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
   const v = concept.validation;
   const ready = concept.status === "succeeded" || (concept.slides.length > 0 && concept.status !== "failed");
   const hashtags = useMemo(() => concept.hashtags.join(" "), [concept.hashtags]);
@@ -307,13 +372,31 @@ function ConceptDetails({ concept, format, slideIndex, isUser, regenerating, onR
     <div className="min-w-0">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          {concept.layout ? <span className="text-xs font-semibold uppercase tracking-[0.08em] text-brand">{LAYOUT_LABEL[concept.layout] ?? concept.layout}</span> : null}
+          {concept.design || concept.layout ? <span className="text-xs font-semibold uppercase tracking-[0.08em] text-brand">{concept.design ?? LAYOUT_LABEL[concept.layout!] ?? concept.layout}</span> : null}
           <h2 className="mt-1 text-2xl font-semibold tracking-tight">{concept.name ?? <span className="text-muted-foreground">Designing concept…</span>}</h2>
         </div>
         {isUser && (ready || concept.status === "failed") ? (
-          <button onClick={onRegenerate} disabled={regenerating} className={cn(buttonVariants({ variant: "outline" }), "h-9 shrink-0 rounded-full px-3.5")}>
-            <RefreshCw className={cn("size-4", regenerating && "animate-spin")} /> Regenerate
-          </button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {concept.status === "succeeded" && concept.slides.length && concept.editable ? (
+              <button onClick={() => setEditing(true)} disabled={regenerating} className={cn(buttonVariants({ variant: "outline" }), "h-9 rounded-full px-3.5")}>
+                <ImageIcon className="size-4" /> Change visual
+              </button>
+            ) : null}
+            <button onClick={onRegenerate} disabled={regenerating} className={cn(buttonVariants({ variant: "outline" }), "h-9 rounded-full px-3.5")}>
+              <RefreshCw className={cn("size-4", regenerating && "animate-spin")} /> Regenerate
+            </button>
+          </div>
+        ) : null}
+        {editing ? (
+          <VisualEditor
+            open={editing}
+            onOpenChange={setEditing}
+            conceptId={concept.id}
+            format={format}
+            slideCount={format === "reel" ? (concept.sceneCount ?? 1) : concept.slides.length}
+            currentSlide={slideIndex}
+            onStarted={onVisualStarted}
+          />
         ) : null}
       </div>
       {concept.direction ? <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{concept.direction}</p> : <div className="shimmer mt-4 h-14 rounded-xl bg-muted" />}
@@ -323,8 +406,13 @@ function ConceptDetails({ concept, format, slideIndex, isUser, regenerating, onR
       {ready ? (
         <div className="mt-5 flex flex-wrap gap-2">
           <a href={`${base}?slide=${slideIndex + 1}`} className={cn(buttonVariants(), "h-10 rounded-full px-4")} download>
-            <Download className="size-4" /> {format === "carousel" ? `Download slide ${slideIndex + 1}` : "Download PNG"}
+            <Download className="size-4" /> {format === "carousel" ? `Download slide ${slideIndex + 1}` : format === "reel" ? "Download MP4" : "Download PNG"}
           </a>
+          {format === "reel" ? (
+            <a href={`${base}?cover=1`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-full px-4")} download>
+              <Download className="size-4" /> Cover image
+            </a>
+          ) : null}
           {format === "carousel" ? (
             <a href={`${base}?format=zip`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-full px-4")} download>
               <FileArchive className="size-4" /> All 5 slides (ZIP)
@@ -339,8 +427,27 @@ function ConceptDetails({ concept, format, slideIndex, isUser, regenerating, onR
           <Check ok={v.textFit} label="Text fits" tip={v.textFit ? "All text fits its layout without clipping." : v.warnings.find((w) => w.includes("shortened")) ?? "Some text was shortened to fit."} />
           <Check ok={v.contrast.pass} label={`Contrast ${v.contrast.min}:1`} tip="Lowest text contrast measured on the final design (WCAG AA is 4.5:1)." />
           <Check ok label={v.proofread.changed ? "Proofread · fixed" : "Proofread"} tip={v.proofread.notes.length ? v.proofread.notes.join(" · ") : "Spelling and grammar checked."} />
-          <Check ok={v.dimensions} label="1080 × 1350" tip="Exact Instagram portrait dimensions." />
+          <Check ok={v.dimensions} label={`${concept.slides[0]?.width ?? 1080} × ${concept.slides[0]?.height ?? 1350}`} tip={(concept.slides[0]?.height ?? 1350) > 1350 ? "Exact Instagram 9:16 story/reel dimensions." : "Exact Instagram portrait dimensions."} />
           <Check ok={!v.imageFallback} label={v.brand.logo ? "Brand colors + logo" : "Brand colors"} tip={v.imageFallback ? "Image generation was unavailable for a slide; a brand graphic was used instead." : "Uses your brand palette and typography."} />
+          {v.layout ? (
+            <Check
+              ok={v.layout.pass}
+              label={v.layout.corrected.length ? "Layout · fixed" : "Layout"}
+              tip={[...(v.layout.issues.length ? v.layout.issues : ["Alignment, spacing, overlaps and logo placement checked."]), ...v.layout.corrected].join(" · ")}
+            />
+          ) : null}
+          {v.safeZones !== undefined && (concept.slides[0]?.height ?? 1350) > 1350 ? <Check ok={v.safeZones} label="Safe zones" tip="Text and logo stay clear of Instagram's top and bottom UI." /> : null}
+          {v.claims?.checked ? (
+            <Check ok label={v.claims.fixed.length ? "Claims · fixed" : "Claims checked"} tip={v.claims.fixed.length ? `Softened unsupported claims: ${v.claims.fixed.join(" · ")}` : "Business claims checked against your brand facts."} />
+          ) : null}
+          {v.assets ? (
+            <Check
+              ok
+              label={imagerySummary(v.assets)}
+              tip={`Visuals: ${v.assets.upload ?? 0} yours, ${v.assets.brand} from your website, ${v.assets.stock} stock photos, ${v.assets.video ?? 0} stock clips, ${v.assets.generated} AI-generated, ${v.assets.reused} reused, ${v.assets.abstract ?? 0} designed backdrops, ${v.assets.none} typography-only slides${v.assets.regenerated ? `, ${v.assets.regenerated} regenerated after an image check` : ""}${v.assets.missing ? `, ${v.assets.missing} unavailable` : ""}.`}
+            />
+          ) : null}
+          {v.repetition && !v.repetition.pass ? <Check ok={false} label="Similar to recent" tip={v.repetition.note ?? ""} /> : null}
         </div>
       ) : null}
 

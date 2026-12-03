@@ -14,6 +14,7 @@ export async function claimGuestWork(userId: string, guestIdFromLink?: string | 
     db.from("generations").update(owner).eq("guest_id", guestId).is("user_id", null).select("id"),
   ]);
   await db.from("jobs").update(owner).eq("guest_id", guestId).is("user_id", null);
+  await db.from("uploads").update(owner).eq("guest_id", guestId).is("user_id", null);
   // Guest usage stays attributed to the guest id, so signing up repeatedly cannot reset free allowances.
   (await cookies()).delete("bs_guest");
   return { claimed: true, brands: brands.data?.length ?? 0, generations: gens.data?.length ?? 0 };

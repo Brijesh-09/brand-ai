@@ -16,6 +16,8 @@ const FILTERS = [
   { key: "all", label: "All" },
   { key: "single", label: "Single posts" },
   { key: "carousel", label: "Carousels" },
+  { key: "story", label: "Stories" },
+  { key: "reel", label: "Reels" },
 ] as const;
 
 export function Library() {
@@ -35,7 +37,7 @@ export function Library() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Content library</h1>
-          <p className="mt-1.5 text-muted-foreground">Every post and carousel you've created. Open one to preview, copy or download.</p>
+          <p className="mt-1.5 text-muted-foreground">Every post, carousel, story and reel you've created. Open one to preview, copy or download.</p>
         </div>
         <div className="relative flex rounded-full bg-muted p-1">
           {FILTERS.map((f) => (

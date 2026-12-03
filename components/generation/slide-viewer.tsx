@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { SlideFile } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
-export function SlideViewer({ slides, alt, index, onIndex }: { slides: SlideFile[]; alt: string; index: number; onIndex: (i: number) => void }) {
+export function SlideViewer({ slides, alt, index, onIndex, vertical = false }: { slides: SlideFile[]; alt: string; index: number; onIndex: (i: number) => void; vertical?: boolean }) {
+  const frame = vertical ? "aspect-[9/16] max-w-[360px]" : "aspect-[4/5] max-w-[520px]";
   const [dir, setDir] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
@@ -31,10 +32,26 @@ export function SlideViewer({ slides, alt, index, onIndex }: { slides: SlideFile
   const slide = slides[index];
   return (
     <div>
-      <div className="group relative mx-auto aspect-[4/5] w-full max-w-[520px] overflow-hidden rounded-[1.75rem] bg-muted shadow-[0_30px_80px_-30px_rgba(20,10,50,0.45)] ring-1 ring-black/5">
+      <div className={cn("group relative mx-auto w-full overflow-hidden rounded-[1.75rem] bg-muted shadow-[0_30px_80px_-30px_rgba(20,10,50,0.45)] ring-1 ring-black/5", frame)}>
         {!loaded[slide?.path] ? <div className="shimmer absolute inset-0" /> : null}
         <AnimatePresence initial={false} custom={dir} mode="popLayout">
-          {slide?.url ? (
+          {slide?.kind === "video" && slide.url ? (
+            <motion.video
+              key={slide.path}
+              src={slide.url}
+              poster={slide.posterUrl}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              autoPlay
+              muted
+              loop
+              playsInline
+              controls
+              onLoadedData={() => setLoaded((l) => ({ ...l, [slide.path]: true }))}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : slide?.url ? (
             <motion.img
               key={slide.path}
               src={slide.url}
@@ -73,13 +90,13 @@ export function SlideViewer({ slides, alt, index, onIndex }: { slides: SlideFile
       </div>
 
       {total > 1 ? (
-        <div className="mx-auto mt-4 flex max-w-[520px] justify-center gap-2">
+        <div className={cn("mx-auto mt-4 flex justify-center gap-2", vertical ? "max-w-[360px]" : "max-w-[520px]")}>
           {slides.map((s, i) => (
             <button
               key={s.path}
               onClick={() => go(i)}
               aria-label={`Slide ${i + 1}`}
-              className={cn("relative aspect-[4/5] w-14 overflow-hidden rounded-lg ring-2 ring-offset-2 ring-offset-background transition-all", i === index ? "ring-foreground" : "ring-transparent opacity-60 hover:opacity-100")}
+              className={cn("relative w-14 overflow-hidden", vertical ? "aspect-[9/16]" : "aspect-[4/5]", " rounded-lg ring-2 ring-offset-2 ring-offset-background transition-all", i === index ? "ring-foreground" : "ring-transparent opacity-60 hover:opacity-100")}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.url ? <img src={s.url} alt="" className="size-full object-cover" /> : null}

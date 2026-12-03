@@ -1,10 +1,11 @@
 import "server-only";
-import { HttpError } from "@/lib/http";
+import { HttpError } from "@/lib/errors";
 import type { BrandProfile, ConceptDirection, ConceptView, ContentIdea, GenerationView, JobStep, SlideFile, ValidationReport } from "@/lib/schemas";
 import type { Viewer } from "@/lib/security/identity";
 import { signedUrls } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { STALE_JOB_MS } from "@/lib/jobs";
+import { goalById } from "@/lib/goals";
 
 type Owned = { user_id: string | null; guest_id: string | null };
 
@@ -29,6 +30,9 @@ export type BrandView = {
   ideas: ContentIdea[];
   logoSignedUrl: string | null;
   assets: { colorCandidates?: string[]; logoColors?: string[]; fontsDetected?: string[]; pages?: string[] } | null;
+  /** The brand's own website photos and whether the user allowed reusing them. */
+  photos: { url: string | null; description: string }[];
+  photosAuthorized: boolean;
   updatedAt: string;
 };
 
@@ -48,8 +52,10 @@ export async function currentBrandRow(viewer: Viewer) {
 export async function brandView(row: Record<string, unknown> | null): Promise<BrandView | null> {
   if (!row) return null;
   const profile = (row.profile as BrandProfile | null) ?? null;
-  let logoSignedUrl: string | null = null;
-  if (profile?.logoUrl) logoSignedUrl = (await signedUrls([profile.logoUrl]).catch(() => ({})) as Record<string, string>)[profile.logoUrl] ?? null;
+  const rawAssets = (row.assets as { photos?: { path: string; description: string }[]; photosAuthorized?: boolean } | null) ?? null;
+  const photoPaths = (rawAssets?.photos ?? []).map((p) => p.path);
+  const urls = (await signedUrls([...(profile?.logoUrl ? [profile.logoUrl] : []), ...photoPaths]).catch(() => ({}))) as Record<string, string>;
+  const logoSignedUrl = profile?.logoUrl ? (urls[profile.logoUrl] ?? null) : null;
   return {
     id: row.id as string,
     status: row.status as BrandView["status"],
@@ -61,7 +67,19 @@ export async function brandView(row: Record<string, unknown> | null): Promise<Br
     ideas: (row.ideas as ContentIdea[]) ?? [],
     logoSignedUrl,
     assets: (row.assets as BrandView["assets"]) ?? null,
+    photos: (rawAssets?.photos ?? []).map((p) => ({ url: urls[p.path] ?? null, description: p.description })),
+    photosAuthorized: !!rawAssets?.photosAuthorized,
     updatedAt: row.updated_at as string,
+  };
+}
+
+function strategyView(idea: ContentIdea | null): GenerationView["strategy"] {
+  if (!idea?.patternName && !idea?.objective && !idea?.trend) return null;
+  return {
+    pattern: idea.patternName ?? null,
+    objective: idea.objective ?? null,
+    goal: idea.goal ? goalById(idea.goal).label : null,
+    trend: idea.trend ? { title: idea.trend.title, kind: idea.trend.kind, sourceUrl: idea.trend.sourceUrl } : null,
   };
 }
 
@@ -70,7 +88,7 @@ export async function generationView(id: string, viewer: Viewer): Promise<Genera
   const { data: gen } = await db.from("generations").select("*, brands(profile)").eq("id", id).maybeSingle();
   assertOwns(gen, viewer, "generation");
   const { data: concepts } = await db.from("concepts").select("*").eq("generation_id", id).order("position");
-  const paths = (concepts ?? []).flatMap((c) => ((c.slides as SlideFile[]) ?? []).map((s) => s.path));
+  const paths = (concepts ?? []).flatMap((c) => ((c.slides as SlideFile[]) ?? []).flatMap((s) => (s.posterPath ? [s.path, s.posterPath] : [s.path])));
   const urls = await signedUrls(paths).catch(() => ({}) as Record<string, string>);
   const { data: job } = await db.from("jobs").select("*").eq("generation_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
@@ -82,6 +100,7 @@ export async function generationView(id: string, viewer: Viewer): Promise<Genera
     error: gen!.error,
     createdAt: gen!.created_at,
     brandName: (gen!.brands as { profile?: BrandProfile } | null)?.profile?.businessName ?? null,
+    strategy: strategyView(gen!.idea as ContentIdea | null),
     concepts: (concepts ?? []).map((c) => conceptView(c, urls)),
     job: job ? await jobView(job) : null,
   };
@@ -96,12 +115,16 @@ export function conceptView(c: Record<string, unknown>, urls: Record<string, str
     name: d?.name ?? null,
     direction: d?.direction ?? null,
     layout: d?.layout ?? null,
+    design: (c.validation as ValidationReport | null)?.theme ? `${(c.validation as ValidationReport).theme!.name} · ${(c.validation as ValidationReport).theme!.composition}` : null,
     caption: (c.caption as string) ?? null,
     hashtags: (c.hashtags as string[]) ?? [],
-    slides: ((c.slides as SlideFile[]) ?? []).map((s) => ({ ...s, url: urls[s.path] })),
+    slides: ((c.slides as SlideFile[]) ?? []).map((s) => ({ ...s, url: urls[s.path], posterUrl: s.posterPath ? urls[s.posterPath] : undefined })),
     validation: (c.validation as ValidationReport) ?? null,
     error: (c.error as string) ?? null,
     version: (c.version as number) ?? 1,
+    // Visual editing needs the design engine's stored image plan.
+    editable: (d as { engine?: string } | null)?.engine === "design-v1",
+    sceneCount: ((d as { slideImages?: unknown[] } | null)?.slideImages ?? []).length || null,
   };
 }
 

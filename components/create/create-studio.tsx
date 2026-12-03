@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, GalleryHorizontalEnd, Loader2, Lock, PencilLine, RefreshCw, Sparkles, Square, Wand2 } from "lucide-react";
+import { CalendarDays, Check, Clapperboard, GalleryHorizontalEnd, Loader2, Lock, PencilLine, RefreshCw, Smartphone, Sparkles, Square, TrendingUp, Wand2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,11 +8,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useMe } from "@/components/app/me-provider";
 import { SignupPrompt } from "@/components/app/signup-prompt";
+import { UploadPicker, type PickedUpload } from "@/components/create/upload-picker";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/client/api";
 import type { BrandView } from "@/lib/client/types";
-import type { ContentIdea } from "@/lib/schemas";
+import type { ContentFormat, ContentIdea } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 const PILLAR_COLORS: Record<string, string> = {
@@ -23,7 +24,22 @@ const PILLAR_COLORS: Record<string, string> = {
   Community: "bg-pink-50 text-pink-700",
   Offer: "bg-orange-50 text-orange-700",
   Inspiration: "bg-indigo-50 text-indigo-700",
+  Educational: "bg-sky-50 text-sky-700",
+  Storytelling: "bg-rose-50 text-rose-700",
+  Comparison: "bg-teal-50 text-teal-700",
+  Curiosity: "bg-fuchsia-50 text-fuchsia-700",
+  "Problem → solution": "bg-lime-50 text-lime-800",
+  Proof: "bg-emerald-50 text-emerald-700",
+  Engagement: "bg-pink-50 text-pink-700",
+  Seasonal: "bg-orange-50 text-orange-700",
 };
+
+function trendLabel(t: NonNullable<ContentIdea["trend"]>) {
+  if (t.kind !== "seasonal") return t.kind === "live" ? "Trending now" : "In the news";
+  if (!t.date) return t.title;
+  const days = Math.round((Date.parse(`${t.date}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  return days > 1 ? `${t.title} · in ${days} days` : days === 1 ? `${t.title} · tomorrow` : days === 0 ? `${t.title} · today` : t.title;
+}
 
 export function BrandChip({ brand }: { brand: BrandView }) {
   const p = brand.profile!;
@@ -62,10 +78,19 @@ export function CreateStudio() {
   const [ideas, setIdeas] = useState<ContentIdea[]>([]);
   const [selected, setSelected] = useState<string | null>(params.get("idea"));
   const [custom, setCustom] = useState(params.get("topic") ?? "");
-  const [formatChoice, setFormat] = useState<"single" | "carousel">("single");
+  const initialFormat = params.get("format");
+  const validFormat = (f: string | null) => (FORMAT_OPTIONS.some((o) => o.id === f) ? (f as ContentFormat) : null);
+  const [formatChoice, setFormat] = useState<ContentFormat>(validFormat(initialFormat) ?? "single");
+  // Sidebar shortcuts (/create?format=reel) change the query without remounting this page.
+  const [seenFormatParam, setSeenFormatParam] = useState(initialFormat);
+  if (seenFormatParam !== initialFormat) {
+    setSeenFormatParam(initialFormat);
+    if (validFormat(initialFormat)) setFormat(validFormat(initialFormat)!);
+  }
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [limitHit, setLimitHit] = useState(false);
+  const [uploads, setUploads] = useState<PickedUpload[]>([]);
 
   const isGuest = me?.viewer.kind !== "user";
   const guestLeft = me?.usage?.kind === "guest" ? Math.max(0, me.usage.posts.limit - me.usage.posts.used) : null;
@@ -77,7 +102,7 @@ export function CreateStudio() {
         setBrand(r.brand);
         setIdeas(r.brand?.ideas ?? []);
         const pre = r.brand?.ideas.find((i) => i.id === params.get("idea"));
-        if (pre && me?.viewer.kind === "user") setFormat(pre.suggestedFormat);
+        if (pre && me?.viewer.kind === "user" && !initialFormat) setFormat(pre.suggestedFormat);
       })
       .catch(() => setBrand(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,7 +136,7 @@ export function CreateStudio() {
     if (topic.length < 3) return toast.error("Pick an idea or describe your own topic.");
     setBusy(true);
     try {
-      const r = await api<{ generationId: string }>("/api/generate", { method: "POST", json: { topic, format, ideaId: custom.trim() ? null : selected } });
+      const r = await api<{ generationId: string }>("/api/generate", { method: "POST", json: { topic, format, ideaId: custom.trim() ? null : selected, uploads: uploads.map((u) => ({ id: u.id, role: u.role })) } });
       void refresh();
       router.push(`/create/${r.generationId}`);
     } catch (err) {
@@ -165,9 +190,14 @@ export function CreateStudio() {
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Sparkles className="size-4 text-brand" /> Ideas for {brand.profile.businessName}
         </h2>
-        <button onClick={refreshIdeas} disabled={refreshing} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60">
-          <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} /> New ideas
-        </button>
+        <div className="flex items-center gap-1">
+          <Link href="/trends" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground">
+            <TrendingUp className="size-3.5" /> Trending now
+          </Link>
+          <button onClick={refreshIdeas} disabled={refreshing} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60">
+            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} /> New ideas
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -204,16 +234,28 @@ export function CreateStudio() {
                   )}
                 >
                   <div className="flex w-full items-center justify-between">
-                    <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", PILLAR_COLORS[i.pillar] ?? "bg-muted text-foreground")}>{i.pillar}</span>
+                    <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", PILLAR_COLORS[i.pillar] ?? "bg-muted text-foreground")}>{i.patternName ?? i.pillar}</span>
                     <span className={cn("grid size-6 place-items-center rounded-full border transition-all", on ? "border-brand bg-brand text-white" : "border-border text-transparent group-hover:border-foreground/30")}>
                       <Check className="size-3.5" strokeWidth={3} />
                     </span>
                   </div>
                   <h3 className="mt-4 text-[17px] font-semibold leading-snug">{i.title}</h3>
-                  <p className="mt-2 line-clamp-2 text-sm italic text-muted-foreground">“{i.hook}”</p>
+                  <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">“{i.hook}”</p>
+                  {i.why ? <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground/90">{i.why}</p> : null}
+                  {i.trend ? (
+                    <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700">
+                      <CalendarDays className="size-3" /> {trendLabel(i.trend)}
+                    </span>
+                  ) : null}
                   <div className="mt-auto flex items-center gap-1.5 pt-4 text-xs text-muted-foreground">
-                    {i.suggestedFormat === "carousel" ? <GalleryHorizontalEnd className="size-3.5" /> : <Square className="size-3.5" />}
-                    Best as a {i.suggestedFormat === "carousel" ? "carousel" : "single post"}
+                    {(() => {
+                      const f = FORMAT_OPTIONS.find((o) => o.id === i.suggestedFormat) ?? FORMAT_OPTIONS[0];
+                      return (
+                        <>
+                          <f.icon className="size-3.5" /> Best as a {f.noun}
+                        </>
+                      );
+                    })()}
                   </div>
                 </motion.button>
               );
@@ -242,18 +284,27 @@ export function CreateStudio() {
         </motion.div>
       </div>
 
+      <div className="mt-6">
+        <UploadPicker value={uploads} onChange={setUploads} />
+      </div>
+
       {/* Format + generate */}
       <div className="mt-8 grid gap-4 rounded-3xl border border-border/70 bg-muted/30 p-4 sm:p-5 lg:grid-cols-[1fr_auto] lg:items-center">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormatOption active={format === "single"} onClick={() => setFormat("single")} icon={<Square className="size-5" />} title="Single post" sub="1080 × 1350 · 4:5" />
-          <FormatOption
-            active={format === "carousel"}
-            locked={isGuest}
-            onClick={() => (isGuest ? setLimitHit(true) : setFormat("carousel"))}
-            icon={<GalleryHorizontalEnd className="size-5" />}
-            title="Carousel"
-            sub={isGuest ? "Free account required" : "5 slides · 1080 × 1350"}
-          />
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {FORMAT_OPTIONS.map((f) => {
+            const locked = isGuest && f.id !== "single";
+            return (
+              <FormatOption
+                key={f.id}
+                active={format === f.id}
+                locked={locked}
+                onClick={() => (locked ? setLimitHit(true) : setFormat(f.id))}
+                icon={<f.icon className="size-5" />}
+                title={f.label}
+                sub={locked ? "Free account" : f.sub}
+              />
+            );
+          })}
         </div>
         <div className="flex flex-col items-stretch gap-2 lg:items-end">
           <button
@@ -264,7 +315,7 @@ export function CreateStudio() {
             <span className="absolute inset-0 bg-gradient-brand opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-disabled:opacity-0" />
             <span className="relative inline-flex items-center gap-2">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-              {busy ? "Starting…" : isGuest ? "Create my free post" : "Create 3 concepts"}
+              {busy ? "Starting…" : isGuest ? "Create my free post" : format === "reel" ? "Create 3 reels" : format === "story" ? "Create 3 stories" : "Create 3 concepts"}
             </span>
           </button>
           <span className="text-center text-xs text-muted-foreground lg:text-right">
@@ -283,6 +334,13 @@ export function CreateStudio() {
     </div>
   );
 }
+
+const FORMAT_OPTIONS: { id: ContentFormat; label: string; noun: string; sub: string; icon: typeof Square }[] = [
+  { id: "single", label: "Post", noun: "single post", sub: "4:5 image", icon: Square },
+  { id: "carousel", label: "Carousel", noun: "carousel", sub: "5 slides · 4:5", icon: GalleryHorizontalEnd },
+  { id: "story", label: "Story", noun: "story", sub: "9:16 image", icon: Smartphone },
+  { id: "reel", label: "Reel", noun: "reel", sub: "9:16 video · ~10s", icon: Clapperboard },
+];
 
 function FormatOption({ active, locked, onClick, icon, title, sub }: { active: boolean; locked?: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string }) {
   return (

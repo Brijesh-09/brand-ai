@@ -2,6 +2,7 @@ import { z } from "zod";
 import { GOAL_IDS } from "@/lib/goals";
 import { profileFromManual } from "@/lib/ai/brand";
 import { generateIdeas } from "@/lib/ai/ideas";
+import { regionFromWebsite } from "@/lib/trends/calendar";
 import { handle, json } from "@/lib/http";
 import { ownerColumns, requireViewer } from "@/lib/security/identity";
 import { normalizeWebsiteUrl } from "@/lib/security/url";
@@ -38,7 +39,7 @@ export const POST = handle(async (req: Request) => {
   const ideas = await generateIdeas(profile, [], viewer.subject, body.goal ?? null).catch(() => null);
   const { data, error } = await supabaseAdmin()
     .from("brands")
-    .insert({ ...ownerColumns(viewer), website_url: website, source: "manual", status: "ready", profile, ideas, goal: body.goal ?? null })
+    .insert({ ...ownerColumns(viewer), website_url: website, source: "manual", status: "ready", profile, ideas, goal: body.goal ?? null, region: regionFromWebsite(website) })
     .select("*")
     .single();
   if (error) throw new Error(error.message);

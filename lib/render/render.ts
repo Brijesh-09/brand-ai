@@ -1,11 +1,10 @@
 import "server-only";
 import satori from "satori";
 import sharp from "sharp";
-import { POST_HEIGHT, POST_WIDTH } from "@/lib/config";
 import type { BrandProfile, ConceptDirection, ValidationReport } from "@/lib/schemas";
 import { contrast, hexToRgb, luminance, rgbToHex } from "./color";
 import { resolveFont } from "./fonts";
-import { buildTheme, H, IMAGE_BOX, renderLayout, W, type Fonts, type SlideInput } from "./templates";
+import { buildTheme, H, imageBox, renderLayout, W, type Fonts, type RenderLayer, type SlideInput } from "./templates";
 
 const dataUrl = (buf: Buffer, mime: string) => `data:${mime};base64,${buf.toString("base64")}`;
 
@@ -42,8 +41,10 @@ async function crop(img: Buffer, w: number, h: number) {
 }
 
 /** Find the scrim opacity that keeps white text readable over the lower part of a photo. */
-async function scrimFor(cropped: Buffer, deep: string): Promise<{ alpha: number; contrast: number }> {
-  const region = await sharp(cropped).extract({ left: 0, top: Math.round(H * 0.5), width: W, height: Math.round(H * 0.5) }).stats();
+async function scrimFor(cropped: Buffer, deep: string, h: number): Promise<{ alpha: number; contrast: number }> {
+  // Text on tall 9:16 canvases starts higher, so measure from higher up.
+  const from = h > H ? 0.42 : 0.5;
+  const region = await sharp(cropped).extract({ left: 0, top: Math.round(h * from), width: W, height: Math.round(h * (1 - from)) }).stats();
   const [r, g, b] = region.channels;
   // Use mean + one standard deviation as a conservative "bright patch" estimate.
   const bright = { r: Math.min(255, r.mean + r.stdev), g: Math.min(255, g.mean + g.stdev), b: Math.min(255, b.mean + b.stdev) };
@@ -57,7 +58,18 @@ async function scrimFor(cropped: Buffer, deep: string): Promise<{ alpha: number;
   return { alpha: 0.95, contrast: contrast("#FFFFFF", blended) };
 }
 
+export type RenderFormat = "single" | "carousel" | "story" | "reel";
+
+/** Canvas + Instagram safe zones per format (stories/reels overlay UI at the top and bottom). */
+export const FORMAT_SPEC: Record<RenderFormat, { h: number; chrome: SlideInput["chrome"]; safe: { top: number; bottom: number } }> = {
+  single: { h: H, chrome: "post", safe: { top: 0, bottom: 0 } },
+  carousel: { h: H, chrome: "carousel", safe: { top: 0, bottom: 0 } },
+  story: { h: 1920, chrome: "vertical", safe: { top: 200, bottom: 250 } },
+  reel: { h: 1920, chrome: "vertical", safe: { top: 200, bottom: 380 } },
+};
+
 export type RenderInput = {
+  format?: RenderFormat;
   profile: BrandProfile;
   direction: ConceptDirection;
   images: (Buffer | null)[]; // one per slide with useImage, in order
@@ -68,13 +80,18 @@ export type RenderInput = {
   imageWarnings?: string[];
 };
 
-export async function renderConcept(input: RenderInput): Promise<{ slides: Buffer[]; validation: ValidationReport }> {
+export type SceneLayers = { background: Buffer; text: Buffer };
+
+export async function renderConcept(input: RenderInput): Promise<{ slides: Buffer[]; layers: SceneLayers[]; validation: ValidationReport }> {
   const { profile, direction } = input;
+  const format = input.format ?? (direction.slides.length > 1 ? "carousel" : "single");
+  const spec = FORMAT_SPEC[format];
+  const h = spec.h;
   const fonts = await loadFonts(profile);
   const theme = buildTheme(profile.colors, direction.tone);
   const logo = await prepareLogo(input.logoPng);
   const handle = profile.website ? new URL(profile.website).hostname.replace(/^www\./, "") : null;
-  const box = IMAGE_BOX[direction.layout];
+  const box = imageBox(direction.layout, h);
 
   const warnings: string[] = [];
   let imageFallback = false;
@@ -84,7 +101,7 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
 
   const firstImage = input.images.find((i) => !!i) ?? null;
   const backdrop = firstImage
-    ? dataUrl(await sharp(firstImage).resize(W, H, { fit: "cover" }).blur(38).modulate({ brightness: 0.7 }).jpeg({ quality: 70 }).toBuffer(), "image/jpeg")
+    ? dataUrl(await sharp(firstImage).resize(W, h, { fit: "cover" }).blur(38).modulate({ brightness: 0.7 }).jpeg({ quality: 70 }).toBuffer(), "image/jpeg")
     : null;
 
   const fontDefs = [
@@ -94,6 +111,7 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
   ];
 
   const slides: Buffer[] = [];
+  const layers: SceneLayers[] = [];
   let imgIdx = 0;
   for (let i = 0; i < direction.slides.length; i++) {
     const copy = direction.slides[i];
@@ -105,7 +123,7 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
         const cropped = await crop(raw, box.w, box.h);
         image = dataUrl(cropped, "image/jpeg");
         if (direction.layout === "immersive") {
-          const sc = await scrimFor(cropped, theme.deep);
+          const sc = await scrimFor(cropped, theme.deep, h);
           scrimAlpha = sc.alpha;
           minContrast = Math.min(minContrast, sc.contrast);
         }
@@ -128,6 +146,9 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
       logo,
       brandName: profile.businessName,
       handle,
+      h,
+      safe: spec.safe,
+      chrome: spec.chrome,
     };
     const { el, report } = renderLayout(slide);
     for (const p of report.pairs) {
@@ -138,10 +159,19 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
       warnings.push(`Slide ${i + 1}: shortened ${report.truncated.join(", ")} to fit`);
     }
 
-    const svg = await satori(el as never, { width: W, height: H, fonts: fontDefs });
-    const png = await sharp(Buffer.from(svg), { density: 72 }).png({ compressionLevel: 8 }).toBuffer();
+    const toPng = async (node: unknown) => {
+      const svg = await satori(node as never, { width: W, height: h, fonts: fontDefs });
+      return sharp(Buffer.from(svg), { density: 72 }).png({ compressionLevel: 8 }).toBuffer();
+    };
+    const png = await toPng(el);
+    // Reels animate the copy over a moving background, so render the two layers separately too.
+    if (format === "reel") {
+      const layer = (l: RenderLayer) => toPng(renderLayout({ ...slide, layer: l }).el);
+      const [background, text] = await Promise.all([layer("background"), layer("text")]);
+      layers.push({ background, text });
+    }
     const meta = await sharp(png).metadata();
-    if (meta.width !== POST_WIDTH || meta.height !== POST_HEIGHT) {
+    if (meta.width !== W || meta.height !== h) {
       dimensions = false;
       warnings.push(`Slide ${i + 1}: unexpected size ${meta.width}x${meta.height}`);
     }
@@ -161,6 +191,7 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
 
   return {
     slides,
+    layers,
     validation: {
       dimensions,
       contrast: { min: Number(minContrast.toFixed(2)), pass: contrastPass },

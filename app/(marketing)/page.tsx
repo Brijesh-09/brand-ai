@@ -12,7 +12,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Brain, title: "Understands your business", body: "Ideas come from your actual products, services and customer problems, not generic templates." },
   { icon: LayoutTemplate, title: "Three genuinely different concepts", body: "Each request explores different compositions, stories and imagery, not just new background colors." },
-  { icon: Layers, title: "Single posts and carousels", body: "1080 × 1350 posts and five-slide carousels that tell a coherent story." },
+  { icon: Layers, title: "Posts, carousels, stories and reels", body: "Feed posts, five-slide carousels, 9:16 stories and short motion reels, all in your brand." },
   { icon: Type, title: "Pixel-perfect text", body: "Headlines are typeset by our renderer in your brand fonts, never garbled by an image model." },
   { icon: ShieldCheck, title: "Checked before you see it", body: "Every design is validated for readability, contrast, spelling, clipping and exact dimensions." },
   { icon: Download, title: "Ready to post", body: "Download PNGs or a carousel ZIP and copy your caption and hashtags in one click." },
@@ -33,13 +33,13 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.06}>
             <h1 className="mt-5 text-balance text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl">
-              Instagram posts that look like{" "}
-              <span className="text-gradient font-display text-[1.12em] font-normal italic tracking-normal">your brand</span>
+              Instagram content that looks like{" "}
+              <span className="text-brand">your brand</span>
             </h1>
           </Reveal>
           <Reveal delay={0.12}>
             <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Enter your website. We study your business, colors, fonts and voice, then design posts and carousels you’d be proud to publish.
+              Enter your website. Lumora learns your business, colors, fonts and voice, then creates posts, carousels, stories and reels you’d be proud to publish.
             </p>
           </Reveal>
           <Reveal delay={0.18} className="mt-8 max-w-xl">
@@ -63,7 +63,7 @@ export default function Home() {
                     <span className="grid size-11 place-items-center rounded-2xl bg-foreground text-background transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-4deg]">
                       <s.icon className="size-5" />
                     </span>
-                    <span className="font-display text-4xl italic text-muted-foreground/40">0{i + 1}</span>
+                    <span className="text-3xl font-semibold tracking-[-0.04em] text-muted-foreground/30">0{i + 1}</span>
                   </div>
                   <h3 className="mt-6 text-lg font-semibold">{s.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.body}</p>

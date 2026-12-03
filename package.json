@@ -11,7 +11,12 @@
     "test:crawl": "tsx --conditions=react-server scripts/test-crawl.ts",
     "test:render": "tsx --conditions=react-server scripts/test-render.ts",
     "test:image": "tsx --conditions=react-server --env-file=.env.local scripts/test-image.ts",
-    "test:pipeline": "tsx --conditions=react-server --env-file=.env.local scripts/test-pipeline.ts"
+    "test:pipeline": "tsx --conditions=react-server --env-file=.env.local scripts/test-pipeline.ts",
+    "test:themes": "tsx --conditions=react-server scripts/test-themes.ts",
+    "dev:generate": "tsx --conditions=react-server --env-file=.env.local scripts/dev-generate.ts",
+    "test:strategy": "tsx --conditions=react-server --env-file=.env.local scripts/test-strategy.ts",
+    "test:visuals": "tsx --conditions=react-server scripts/test-visuals.ts",
+    "dev:visuals": "tsx --conditions=react-server --env-file=.env.local scripts/dev-visuals.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -21,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "fflate": "^0.8.3",
+    "ffmpeg-static": "^5.3.0",
     "lucide-react": "^1.80.0",
     "motion": "^14.14.0",
     "next": "16.4.6",

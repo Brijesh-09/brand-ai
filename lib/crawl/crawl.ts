@@ -21,7 +21,8 @@ export type CrawlResult = {
   fontCandidates: { family: string; weight: number }[];
   googleFonts: string[];
   logo: { png: Buffer; width: number; height: number; source: string } | null;
-  images: { jpeg: Buffer; source: string; alt: string }[];
+  /** Website photos: a small JPEG for analysis plus a high-resolution copy that may be reused in designs. */
+  images: { jpeg: Buffer; full: Buffer; width: number; height: number; source: string; alt: string }[];
   usedFirecrawl: boolean;
 };
 
@@ -246,20 +247,27 @@ export async function crawlWebsite(input: URL, onProgress?: (stage: "pages" | "a
   // Imagery samples for visual-style analysis
   const imageCands = Array.from(new Map(pageExtracts.flatMap((p) => p.extract.images).map((i) => [i.src, i])).values())
     .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+    .slice(0, 14);
   const images: CrawlResult["images"] = [];
-  for (const cand of imageCands) {
-    if (images.length >= 3) break;
+  const seenDims = new Set<string>();
+  await mapLimit(imageCands, 4, async (cand) => {
+    if (images.length >= 8) return;
     try {
-      const r = await loadImage(cand.src, 6_000_000);
-      const meta = await sharp(r.body).metadata();
-      if (!meta.width || meta.width < 300 || !meta.height || meta.height < 200) continue;
-      const jpeg = await sharp(r.body).resize({ width: 768, height: 768, fit: "inside" }).jpeg({ quality: 78 }).toBuffer();
-      images.push({ jpeg, source: cand.src, alt: cand.alt });
+      const r = await loadImage(cand.src, 10_000_000);
+      const img = sharp(r.body, { limitInputPixels: 60_000_000 });
+      const meta = await img.metadata();
+      if (!meta.width || meta.width < 500 || !meta.height || meta.height < 400) return;
+      // Skip near-duplicates (same asset served at the same size under different URLs).
+      const key = `${meta.width}x${meta.height}:${(await img.stats()).channels.map((c) => Math.round(c.mean)).join(",")}`;
+      if (seenDims.has(key) || images.length >= 8) return;
+      seenDims.add(key);
+      const full = await sharp(r.body).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+      const jpeg = await sharp(full.data).resize({ width: 768, height: 768, fit: "inside" }).jpeg({ quality: 78 }).toBuffer();
+      images.push({ jpeg, full: full.data, width: full.info.width, height: full.info.height, source: cand.src, alt: cand.alt });
     } catch {
-      continue;
+      // unreachable or not an image
     }
-  }
+  });
 
   const pages: CrawledPage[] = pageExtracts.map(({ extract, markdown }) => ({
     url: extract.url,

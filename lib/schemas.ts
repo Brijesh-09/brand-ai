@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const FORMATS_TUPLE = ["single", "carousel", "story", "reel"] as const;
+
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex color like #1A2B3C");
 
 export const BrandProfileSchema = z.object({
@@ -32,13 +34,43 @@ export const BrandProfileSchema = z.object({
 });
 export type BrandProfile = z.infer<typeof BrandProfileSchema>;
 
+export const IdeaScoreSchema = z.object({
+  total: z.number(),
+  relevance: z.number(),
+  goal: z.number(),
+  timeliness: z.number(),
+  originality: z.number(),
+});
+export type IdeaScore = z.infer<typeof IdeaScoreSchema>;
+
+/** The trend an idea was built around (verified live/news, or a seasonal calendar event). */
+export const IdeaTrendSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["seasonal", "live", "news"]),
+  title: z.string(),
+  date: z.string().nullable(),
+  sourceName: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+});
+
 export const IdeaSchema = z.object({
   id: z.string(),
   title: z.string(),
   hook: z.string(),
   angle: z.string(),
+  /** Display label: the content pattern's category (older ideas: a content pillar). */
   pillar: z.string(),
-  suggestedFormat: z.enum(["single", "carousel"]),
+  suggestedFormat: z.enum(FORMATS_TUPLE),
+  // Strategy fields (optional for ideas created before the strategy engine).
+  goal: z.string().optional(),
+  objective: z.string().optional(),
+  visual: z.string().optional(),
+  cta: z.string().optional(),
+  why: z.string().optional(),
+  patternId: z.string().optional(),
+  patternName: z.string().optional(),
+  trend: IdeaTrendSchema.nullable().optional(),
+  score: IdeaScoreSchema.optional(),
 });
 export type ContentIdea = z.infer<typeof IdeaSchema>;
 
@@ -79,7 +111,20 @@ export type JobStatus = "queued" | "running" | "succeeded" | "failed";
 
 export type ConceptStatus = "queued" | "directing" | "imaging" | "rendering" | "succeeded" | "failed";
 
-export type SlideFile = { path: string; width: number; height: number; url?: string };
+export const FORMATS = ["single", "carousel", "story", "reel"] as const;
+export type ContentFormat = (typeof FORMATS)[number];
+
+/** A rendered asset. Reels are videos with a PNG cover frame. */
+export type SlideFile = {
+  path: string;
+  width: number;
+  height: number;
+  url?: string;
+  kind?: "image" | "video";
+  durationSec?: number;
+  posterPath?: string;
+  posterUrl?: string;
+};
 
 export type ValidationReport = {
   dimensions: boolean;
@@ -89,6 +134,13 @@ export type ValidationReport = {
   brand: { paletteOnly: boolean; logo: boolean };
   imageFallback: boolean;
   warnings: string[];
+  /** Design engine checks (absent on content made before the design engine). */
+  layout?: { pass: boolean; issues: string[]; corrected: string[] };
+  safeZones?: boolean;
+  assets?: { brand: number; stock: number; generated: number; reused: number; none: number; regenerated: number; missing?: number; upload?: number; video?: number; abstract?: number };
+  claims?: { checked: boolean; fixed: string[] };
+  repetition?: { pass: boolean; note: string | null };
+  theme?: { id: string; name: string; composition: string };
 };
 
 export type ConceptView = {
@@ -98,21 +150,29 @@ export type ConceptView = {
   name: string | null;
   direction: string | null;
   layout: LayoutFamily | null;
+  /** "Theme · Composition" for design-engine concepts. */
+  design: string | null;
   caption: string | null;
   hashtags: string[];
   slides: SlideFile[];
   validation: ValidationReport | null;
   error: string | null;
   version: number;
+  /** Visuals can be swapped without regenerating (design-engine concepts). */
+  editable?: boolean;
+  /** Slides/scenes in the design (a reel's scenes live inside one video). */
+  sceneCount?: number | null;
 };
 
 export type GenerationView = {
   id: string;
-  format: "single" | "carousel";
+  format: ContentFormat;
   topic: string;
   status: "queued" | "running" | "succeeded" | "partial" | "failed";
   error: string | null;
   createdAt: string;
   brandName: string | null;
+  /** The strategy behind the post, when it came from an idea or trend. */
+  strategy: { pattern: string | null; objective: string | null; goal: string | null; trend: { title: string; kind: string; sourceUrl: string | null } | null } | null;
   concepts: ConceptView[];
 };

@@ -50,13 +50,34 @@ export function buildTheme(colors: BrandColors, tone: Theme["tone"]): Theme {
   return { tone, bg, text, muted, accent, fill, fillText, primary: colors.primary, secondary: colors.secondary, deep, surface, surfaceText, surfaceMuted, surfaceAccent };
 }
 
+/** Photo box per layout. Taller canvases (9:16) give the extra height mostly to imagery. */
+export function imageBox(layout: LayoutFamily, h: number = H): { w: number; h: number } {
+  const extra = Math.max(0, h - H);
+  switch (layout) {
+    case "immersive":
+      return { w: W, h };
+    case "split":
+      return { w: W, h: 700 + Math.round(extra * 0.5) };
+    case "editorial":
+      return { w: W - PAD * 2, h: 500 + Math.round(extra * 0.15) };
+    case "bold":
+      return extra > 0 ? { w: 480, h: 480 } : { w: 400, h: 400 };
+    case "card":
+      return { w: W - 144, h: 540 + Math.round(extra * 0.4) };
+  }
+}
+
+/** Back-compat: 4:5 boxes. */
 export const IMAGE_BOX: Record<LayoutFamily, { w: number; h: number }> = {
-  immersive: { w: W, h: H },
-  split: { w: W, h: 700 },
-  editorial: { w: W - PAD * 2, h: 500 },
-  bold: { w: 400, h: 400 },
-  card: { w: W - 144, h: 540 },
+  immersive: imageBox("immersive"),
+  split: imageBox("split"),
+  editorial: imageBox("editorial"),
+  bold: imageBox("bold"),
+  card: imageBox("card"),
 };
+
+/** full = finished design; background/text = separate layers for motion (reels). */
+export type RenderLayer = "full" | "background" | "text";
 
 export type SlideInput = {
   layout: LayoutFamily;
@@ -72,6 +93,13 @@ export type SlideInput = {
   logo: { src: string; w: number; h: number; luminance: number } | null;
   brandName: string;
   handle: string | null;
+  /** Canvas height (1350 for 4:5 posts, 1920 for 9:16 stories/reels). */
+  h?: number;
+  /** Space kept clear of Instagram's own UI at the top/bottom (stories & reels). */
+  safe?: { top: number; bottom: number };
+  layer?: RenderLayer;
+  /** carousel shows a slide counter and "swipe"; reels/stories never do. */
+  chrome?: "post" | "carousel" | "vertical";
 };
 
 export type TextPair = { fg: string; bg: string; label: string };
@@ -130,7 +158,7 @@ function LogoMark({ s, onDark, overPhoto = false, max = { w: 220, h: 72 } }: { s
 }
 
 function Counter({ s, color }: { s: SlideInput; color: string }) {
-  if (s.total <= 1) return null;
+  if (s.total <= 1 || s.chrome === "vertical") return null;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
       {Array.from({ length: s.total }).map((_, i) => (
@@ -146,7 +174,7 @@ function normalizeHex(c: string) {
 
 function Footer({ s, color, swipeColor }: { s: SlideInput; color: string; swipeColor?: string }) {
   const handle = s.handle ? sanitizeForFont(s.fonts.body, s.handle) : "";
-  const showSwipe = s.total > 1 && s.index < s.total - 1;
+  const showSwipe = s.total > 1 && s.index < s.total - 1 && s.chrome !== "vertical";
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: W - PAD * 2 }}>
       <div style={{ display: "flex", fontFamily: "Body", fontWeight: 600, fontSize: 24, color, letterSpacing: 0.5 }}>{handle}</div>
@@ -287,8 +315,27 @@ function themeColors(t: Theme): Colors {
 // Layout families
 // ---------------------------------------------------------------------------
 
+/** Geometry + layer helpers shared by every layout. */
+function frame(s: SlideInput) {
+  const h = s.h ?? H;
+  const safe = s.safe ?? { top: 0, bottom: 0 };
+  const layer = s.layer ?? "full";
+  return {
+    h,
+    top: safe.top,
+    bottom: safe.bottom,
+    extra: Math.max(0, h - H),
+    /** render background parts (images, shapes, panels) */
+    bg: layer !== "text",
+    /** render foreground parts (copy, logo, footer) */
+    fg: layer !== "background",
+    textOnly: layer === "text",
+  };
+}
+
 function immersive(s: SlideInput) {
   const t = s.theme;
+  const f = frame(s);
   const d = hexToRgb(t.deep);
   const scrim = (a: number) => `rgba(${d.r},${d.g},${d.b},${a})`;
   const white = "#FFFFFF";
@@ -298,43 +345,54 @@ function immersive(s: SlideInput) {
   const centered = !hasPhoto;
   const block = contentBlock(s, {
     width: W - PAD * 2,
-    maxHeight: hasPhoto ? 640 : 900,
+    maxHeight: (hasPhoto ? 640 : 900) + Math.round(f.extra * 0.35),
     colors,
     headline: { max: hasPhoto ? 104 : 96, min: 52, lines: 4 },
     kickerStyle: "pill",
     align: "left",
   });
-  const bg = hasPhoto ? (
-    <Img src={s.image!} w={W} h={H} style={{ position: "absolute", top: 0, left: 0 }} />
+  // The scrim reaches full strength just above the first line of text, wherever the block starts.
+  const textTop = f.h - (150 + f.bottom) - block.height;
+  const fullAt = Math.min(0.85, Math.max(0.45, (textTop - 40) / f.h));
+  const fadeStart = Math.max(0.2, fullAt - 0.22);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const bg = s.image ? (
+    <Img src={s.image} w={W} h={f.h} style={{ position: "absolute", top: 0, left: 0 }} />
   ) : s.backdrop ? (
-    <Img src={s.backdrop} w={W} h={H} style={{ position: "absolute", top: 0, left: 0 }} />
+    <Img src={s.backdrop} w={W} h={f.h} style={{ position: "absolute", top: 0, left: 0 }} />
   ) : null;
   return {
     report: block.report,
     el: (
-      <div style={{ display: "flex", width: W, height: H, position: "relative", backgroundColor: t.deep, backgroundImage: bg ? undefined : `linear-gradient(160deg, ${t.primary}, ${t.deep})` }}>
-        {bg}
-        <div
-          style={{
-            display: "flex",
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: W,
-            height: H,
-            backgroundImage: hasPhoto
-              ? `linear-gradient(180deg, ${scrim(0.45)} 0%, ${scrim(0)} 22%, ${scrim(0)} 38%, ${scrim(s.scrimAlpha)} 70%, ${scrim(Math.min(0.96, s.scrimAlpha + 0.08))} 100%)`
-              : `linear-gradient(180deg, ${scrim(0.78)}, ${scrim(0.9)})`,
-          }}
-        />
-        <div style={{ display: "flex", position: "absolute", top: PAD - 20, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
-          <LogoMark s={s} onDark />
-          <Counter s={s} color={white} />
-        </div>
-        <div style={{ display: "flex", position: "absolute", left: PAD, ...(centered ? { top: 0, height: H, alignItems: "center" } : { bottom: 150 }) }}>{block.el}</div>
-        <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 64 }}>
-          <Footer s={s} color="rgba(255,255,255,0.82)" />
-        </div>
+      <div style={{ display: "flex", width: W, height: f.h, position: "relative", ...(f.bg ? { backgroundColor: t.deep, backgroundImage: bg ? undefined : `linear-gradient(160deg, ${t.primary}, ${t.deep})` } : {}) }}>
+        {f.bg ? bg : null}
+        {f.bg ? (
+          <div
+            style={{
+              display: "flex",
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: W,
+              height: f.h,
+              backgroundImage: hasPhoto
+                ? `linear-gradient(180deg, ${scrim(0.45)} 0%, ${scrim(0)} 18%, ${scrim(0)} ${pct(fadeStart)}, ${scrim(s.scrimAlpha)} ${pct(fullAt)}, ${scrim(Math.min(0.96, s.scrimAlpha + 0.08))} 100%)`
+                : `linear-gradient(180deg, ${scrim(0.78)}, ${scrim(0.9)})`,
+            }}
+          />
+        ) : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: PAD - 20 + f.top, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
+            <LogoMark s={s} onDark />
+            <Counter s={s} color={white} />
+          </div>
+        ) : null}
+        {f.fg ? <div style={{ display: "flex", position: "absolute", left: PAD, ...(centered ? { top: 0, height: f.h, alignItems: "center" } : { bottom: 150 + f.bottom }) }}>{block.el}</div> : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 64 + f.bottom }}>
+            <Footer s={s} color="rgba(255,255,255,0.82)" />
+          </div>
+        ) : null}
       </div>
     ),
   };
@@ -342,13 +400,14 @@ function immersive(s: SlideInput) {
 
 function split(s: SlideInput) {
   const t = s.theme;
-  const box = IMAGE_BOX.split;
+  const f = frame(s);
+  const box = imageBox("split", f.h);
   const hasPhoto = !!s.image;
   const panelTop = hasPhoto ? box.h : 0;
   const colors = themeColors(t);
   const block = contentBlock(s, {
     width: W - PAD * 2,
-    maxHeight: hasPhoto ? H - box.h - 70 - 150 : H - 380 - 150,
+    maxHeight: hasPhoto ? f.h - box.h - 70 - 150 - f.bottom : f.h - 380 - 150 - f.top - f.bottom,
     colors,
     headline: { max: hasPhoto ? 84 : 92, min: 46, lines: hasPhoto ? 3 : 4 },
     kickerStyle: "label",
@@ -357,22 +416,26 @@ function split(s: SlideInput) {
   return {
     report: block.report,
     el: (
-      <div style={{ display: "flex", width: W, height: H, position: "relative", backgroundColor: t.bg }}>
-        {hasPhoto ? <Img src={s.image!} w={box.w} h={box.h} style={{ position: "absolute", top: 0, left: 0 }} /> : null}
-        <div style={{ display: "flex", position: "absolute", top: panelTop, left: 0, width: W, height: 14, backgroundColor: t.fill }} />
-        <div style={{ display: "flex", position: "absolute", top: PAD - 24, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
-          <LogoMark s={s} onDark={hasPhoto ? true : isDark(t.bg)} overPhoto={hasPhoto} />
-          <Counter s={s} color={hasPhoto ? "#FFFFFF" : t.accent} />
-        </div>
-        {!hasPhoto ? (
-          <div style={{ display: "flex", position: "absolute", top: 190, left: PAD - 8, fontFamily: "Heading", fontWeight: 800, fontSize: 200, lineHeight: "200px", color: rgba(normalizeHex(t.accent), 0.9), letterSpacing: -6 }}>
+      <div style={{ display: "flex", width: W, height: f.h, position: "relative", ...(f.bg ? { backgroundColor: t.bg } : {}) }}>
+        {f.bg && s.image ? <Img src={s.image} w={box.w} h={box.h} style={{ position: "absolute", top: 0, left: 0 }} /> : null}
+        {f.bg ? <div style={{ display: "flex", position: "absolute", top: panelTop, left: 0, width: W, height: 14, backgroundColor: t.fill }} /> : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: PAD - 24 + f.top, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
+            <LogoMark s={s} onDark={hasPhoto ? true : isDark(t.bg)} overPhoto={hasPhoto} />
+            <Counter s={s} color={hasPhoto ? "#FFFFFF" : t.accent} />
+          </div>
+        ) : null}
+        {f.fg && !hasPhoto && s.chrome !== "vertical" ? (
+          <div style={{ display: "flex", position: "absolute", top: 190 + f.top, left: PAD - 8, fontFamily: "Heading", fontWeight: 800, fontSize: 200, lineHeight: "200px", color: rgba(normalizeHex(t.accent), 0.9), letterSpacing: -6 }}>
             {number}
           </div>
         ) : null}
-        <div style={{ display: "flex", position: "absolute", left: PAD, top: hasPhoto ? box.h + 70 : 430 }}>{block.el}</div>
-        <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 60 }}>
-          <Footer s={s} color={t.muted} swipeColor={t.accent} />
-        </div>
+        {f.fg ? <div style={{ display: "flex", position: "absolute", left: PAD, top: hasPhoto ? box.h + 70 : 430 + f.top }}>{block.el}</div> : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 60 + f.bottom }}>
+            <Footer s={s} color={t.muted} swipeColor={t.accent} />
+          </div>
+        ) : null}
       </div>
     ),
   };
@@ -380,36 +443,49 @@ function split(s: SlideInput) {
 
 function editorial(s: SlideInput) {
   const t = s.theme;
-  const box = IMAGE_BOX.editorial;
+  const f = frame(s);
+  const box = imageBox("editorial", f.h);
   const hasPhoto = !!s.image;
   const colors = themeColors(t);
-  const top = 200;
+  const top = 200 + f.top;
+  const imageBottom = 130 + f.bottom;
   const block = contentBlock(s, {
     width: W - PAD * 2,
-    maxHeight: hasPhoto ? H - top - box.h - 60 - 130 : H - top - 170,
+    maxHeight: hasPhoto ? f.h - top - box.h - 60 - imageBottom : f.h - top - 170 - f.bottom,
     colors,
     headline: { max: hasPhoto ? 96 : 112, min: 50, lines: hasPhoto ? 3 : 5 },
     kickerStyle: "label",
   });
-  const issue = s.total > 1 ? `${String(s.index + 1).padStart(2, "0")} / ${String(s.total).padStart(2, "0")}` : (s.copy.kicker ? "" : sanitizeForFont(s.fonts.body, s.brandName.toUpperCase()));
+  const issue =
+    s.total > 1 && s.chrome !== "vertical"
+      ? `${String(s.index + 1).padStart(2, "0")} / ${String(s.total).padStart(2, "0")}`
+      : s.copy.kicker
+        ? ""
+        : sanitizeForFont(s.fonts.body, s.brandName.toUpperCase());
   return {
     report: block.report,
     el: (
-      <div style={{ display: "flex", flexDirection: "column", width: W, height: H, position: "relative", backgroundColor: t.bg }}>
-        <div style={{ display: "flex", position: "absolute", top: 70, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
-          <LogoMark s={s} onDark={isDark(t.bg)} max={{ w: 200, h: 64 }} />
-          <div style={{ display: "flex", fontFamily: "Body", fontWeight: 700, fontSize: 24, letterSpacing: 3, color: t.muted }}>{issue}</div>
-        </div>
-        <div style={{ display: "flex", position: "absolute", top: 168, left: PAD, width: W - PAD * 2, height: 2, backgroundColor: rgba(normalizeHex(t.text), 0.18) }} />
-        <div style={{ display: "flex", position: "absolute", top: hasPhoto ? top : Math.max(top, Math.round((top + (H - 150) - block.height) / 2)), left: PAD }}>{block.el}</div>
-        {hasPhoto ? (
-          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 130, borderRadius: 36, overflow: "hidden" }}>
-            <Img src={s.image!} w={box.w} h={box.h} radius={36} />
+      <div style={{ display: "flex", flexDirection: "column", width: W, height: f.h, position: "relative", ...(f.bg ? { backgroundColor: t.bg } : {}) }}>
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: 70 + f.top, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
+            <LogoMark s={s} onDark={isDark(t.bg)} max={{ w: 200, h: 64 }} />
+            <div style={{ display: "flex", fontFamily: "Body", fontWeight: 700, fontSize: 24, letterSpacing: 3, color: t.muted }}>{issue}</div>
           </div>
         ) : null}
-        <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 56 }}>
-          <Footer s={s} color={t.muted} swipeColor={t.accent} />
-        </div>
+        {f.bg ? <div style={{ display: "flex", position: "absolute", top: 168 + f.top, left: PAD, width: W - PAD * 2, height: 2, backgroundColor: rgba(normalizeHex(t.text), 0.18) }} /> : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: hasPhoto ? top : Math.max(top, Math.round((top + (f.h - 150 - f.bottom) - block.height) / 2)), left: PAD }}>{block.el}</div>
+        ) : null}
+        {f.bg && s.image ? (
+          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: imageBottom, borderRadius: 36, overflow: "hidden" }}>
+            <Img src={s.image} w={box.w} h={box.h} radius={36} />
+          </div>
+        ) : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 56 + f.bottom }}>
+            <Footer s={s} color={t.muted} swipeColor={t.accent} />
+          </div>
+        ) : null}
       </div>
     ),
   };
@@ -417,13 +493,16 @@ function editorial(s: SlideInput) {
 
 function bold(s: SlideInput) {
   const t = s.theme;
-  const box = IMAGE_BOX.bold;
+  const f = frame(s);
+  const box = imageBox("bold", f.h);
   const hasPhoto = !!s.image;
   const colors = themeColors(t);
   const shape = isDark(t.bg) ? mix(t.bg, "#FFFFFF", 0.1) : mix(t.bg, "#000000", 0.07);
+  // Text sits under the photo circle; never let it grow into it.
+  const photoBottom = 130 + f.top + box.h + 24 + 50;
   const block = contentBlock(s, {
     width: W - PAD * 2,
-    maxHeight: hasPhoto ? 700 : 930,
+    maxHeight: hasPhoto ? Math.min(700 + Math.round(f.extra * 0.3), f.h - photoBottom - 150 - f.bottom) : 930 + Math.round(f.extra * 0.3),
     colors,
     headline: { max: s.copy.role === "cover" ? 128 : 104, min: 54, lines: 5 },
     kickerStyle: "label",
@@ -431,22 +510,26 @@ function bold(s: SlideInput) {
   return {
     report: block.report,
     el: (
-      <div style={{ display: "flex", width: W, height: H, position: "relative", backgroundColor: t.bg, overflow: "hidden" }}>
-        <div style={{ display: "flex", position: "absolute", top: -260, right: -260, width: 820, height: 820, borderRadius: 410, backgroundColor: shape }} />
-        <div style={{ display: "flex", position: "absolute", bottom: -300, right: -300, width: 480, height: 480, borderRadius: 240, border: `28px solid ${rgba(normalizeHex(t.accent), 0.28)}` }} />
-        {hasPhoto ? (
-          <div style={{ display: "flex", position: "absolute", top: 130, right: 90, width: box.w + 24, height: box.h + 24, borderRadius: (box.w + 24) / 2, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
-            <Img src={s.image!} w={box.w} h={box.h} radius={box.w / 2} />
+      <div style={{ display: "flex", width: W, height: f.h, position: "relative", overflow: "hidden", ...(f.bg ? { backgroundColor: t.bg } : {}) }}>
+        {f.bg ? <div style={{ display: "flex", position: "absolute", top: -260 + f.top, right: -260, width: 820, height: 820, borderRadius: 410, backgroundColor: shape }} /> : null}
+        {f.bg ? <div style={{ display: "flex", position: "absolute", bottom: -300, right: -300, width: 480, height: 480, borderRadius: 240, border: `28px solid ${rgba(normalizeHex(t.accent), 0.28)}` }} /> : null}
+        {f.bg && s.image ? (
+          <div style={{ display: "flex", position: "absolute", top: 130 + f.top, right: 90, width: box.w + 24, height: box.h + 24, borderRadius: (box.w + 24) / 2, backgroundColor: t.fill, alignItems: "center", justifyContent: "center" }}>
+            <Img src={s.image} w={box.w} h={box.h} radius={box.w / 2} />
           </div>
         ) : null}
-        <div style={{ display: "flex", position: "absolute", top: PAD - 20, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
-          <LogoMark s={s} onDark={isDark(t.bg)} />
-          {!hasPhoto ? <Counter s={s} color={t.accent} /> : null}
-        </div>
-        <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 150 }}>{block.el}</div>
-        <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 60 }}>
-          <Footer s={s} color={t.muted} swipeColor={t.accent} />
-        </div>
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: PAD - 20 + f.top, left: PAD, width: W - PAD * 2, justifyContent: "space-between", alignItems: "center" }}>
+            <LogoMark s={s} onDark={isDark(t.bg)} />
+            {!hasPhoto ? <Counter s={s} color={t.accent} /> : null}
+          </div>
+        ) : null}
+        {f.fg ? <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 150 + f.bottom }}>{block.el}</div> : null}
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", left: PAD, bottom: 60 + f.bottom }}>
+            <Footer s={s} color={t.muted} swipeColor={t.accent} />
+          </div>
+        ) : null}
       </div>
     ),
   };
@@ -454,11 +537,12 @@ function bold(s: SlideInput) {
 
 function card(s: SlideInput) {
   const t = s.theme;
-  const box = IMAGE_BOX.card;
+  const f = frame(s);
+  const box = imageBox("card", f.h);
   const hasPhoto = !!s.image;
-  const cardTop = 170;
-  const cardBottom = 140;
-  const cardH = H - cardTop - cardBottom;
+  const cardTop = 170 + f.top;
+  const cardBottom = 140 + f.bottom;
+  const cardH = f.h - cardTop - cardBottom;
   const inner = box.w - 112;
   const colors: Colors = { text: t.surfaceText, muted: t.surfaceMuted, accent: t.surfaceAccent, fill: t.fill, fillText: t.fillText, bg: t.surface };
   if (contrast(colors.fill, t.surface) < 1.4) colors.fill = t.primary;
@@ -476,11 +560,13 @@ function card(s: SlideInput) {
   return {
     report: block.report,
     el: (
-      <div style={{ display: "flex", width: W, height: H, position: "relative", backgroundImage: `linear-gradient(155deg, ${g1} 0%, ${g2} 100%)` }}>
-        <div style={{ display: "flex", position: "absolute", top: 62, left: 72, width: W - 144, justifyContent: "space-between", alignItems: "center" }}>
-          <LogoMark s={s} onDark={onBg} max={{ w: 200, h: 60 }} />
-          <Counter s={s} color={onBg ? "#FFFFFF" : "#111111"} />
-        </div>
+      <div style={{ display: "flex", width: W, height: f.h, position: "relative", ...(f.bg ? { backgroundImage: `linear-gradient(155deg, ${g1} 0%, ${g2} 100%)` } : {}) }}>
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", top: 62 + f.top, left: 72, width: W - 144, justifyContent: "space-between", alignItems: "center" }}>
+            <LogoMark s={s} onDark={onBg} max={{ w: 200, h: 60 }} />
+            <Counter s={s} color={onBg ? "#FFFFFF" : "#111111"} />
+          </div>
+        ) : null}
         <div
           style={{
             display: "flex",
@@ -491,24 +577,25 @@ function card(s: SlideInput) {
             width: box.w,
             height: cardH,
             borderRadius: 44,
-            backgroundColor: t.surface,
-            boxShadow: "0 30px 80px rgba(0,0,0,0.22)",
             overflow: "hidden",
+            ...(f.bg ? { backgroundColor: t.surface, boxShadow: "0 30px 80px rgba(0,0,0,0.22)" } : {}),
           }}
         >
-          {hasPhoto ? <Img src={s.image!} w={box.w} h={box.h} radius="44px 44px 0 0" /> : null}
+          {hasPhoto ? (f.bg ? <Img src={s.image!} w={box.w} h={box.h} radius="44px 44px 0 0" /> : <div style={{ display: "flex", width: box.w, height: box.h, flexShrink: 0 }} />) : null}
           <div style={{ display: "flex", flexDirection: "column", padding: 56, gap: 28, flexGrow: 1, justifyContent: hasPhoto ? "flex-start" : "center" }}>
-            {!hasPhoto ? (
+            {f.fg && !hasPhoto && s.chrome !== "vertical" ? (
               <div style={{ display: "flex", width: 72, height: 72, borderRadius: 22, backgroundColor: colors.fill, alignItems: "center", justifyContent: "center", fontFamily: "Heading", fontWeight: 800, fontSize: 34, color: colors.fillText }}>
                 {String(s.index + 1)}
               </div>
             ) : null}
-            {block.el}
+            {f.fg ? block.el : null}
           </div>
         </div>
-        <div style={{ display: "flex", position: "absolute", left: 72, bottom: 54 }}>
-          <Footer s={s} color={onBg ? "rgba(255,255,255,0.85)" : "rgba(17,17,17,0.75)"} />
-        </div>
+        {f.fg ? (
+          <div style={{ display: "flex", position: "absolute", left: 72, bottom: 54 + f.bottom }}>
+            <Footer s={s} color={onBg ? "rgba(255,255,255,0.85)" : "rgba(17,17,17,0.75)"} />
+          </div>
+        ) : null}
       </div>
     ),
   };

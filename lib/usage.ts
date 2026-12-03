@@ -1,10 +1,10 @@
 import "server-only";
 import { config } from "@/lib/config";
-import { HttpError } from "@/lib/http";
+import { HttpError } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Viewer } from "@/lib/security/identity";
 
-export type UsageKind = "scan" | "ideas" | "post" | "regenerate";
+export type UsageKind = "scan" | "ideas" | "post" | "regenerate" | "upload" | "visual";
 
 const DAY = "1 day";
 const MONTH = "30 days";
@@ -36,6 +36,10 @@ function rule(viewer: Viewer, kind: UsageKind): Rule {
         return { subjectLimit: L.ideasPerDay, ipLimit: L.ideasPerDay * 2, window: DAY, code: "ideas_limit", message: "Idea limit reached for today." };
       case "regenerate":
         return { subjectLimit: 0, ipLimit: 0, window: DAY, code: "auth_required", message: "Create a free account to regenerate concepts." };
+      case "upload":
+        return { subjectLimit: L.guestUploadsPerDay, ipLimit: L.guestUploadsPerDay * 2, window: DAY, code: "upload_limit", message: "Upload limit reached for today. Create a free account to upload more." };
+      case "visual":
+        return { subjectLimit: 0, ipLimit: 0, window: DAY, code: "auth_required", message: "Create a free account to change visuals." };
     }
   }
   switch (kind) {
@@ -47,6 +51,10 @@ function rule(viewer: Viewer, kind: UsageKind): Rule {
       return { subjectLimit: L.userScansPerDay, ipLimit: null, window: DAY, code: "scan_limit", message: "You've reached today's scan limit." };
     case "ideas":
       return { subjectLimit: L.ideasPerDay, ipLimit: null, window: DAY, code: "ideas_limit", message: "Idea limit reached for today." };
+    case "upload":
+      return { subjectLimit: L.userUploadsPerDay, ipLimit: null, window: DAY, code: "upload_limit", message: "Upload limit reached for today." };
+    case "visual":
+      return { subjectLimit: L.userVisualSwapsPerDay, ipLimit: null, window: DAY, code: "user_limit", message: "You've reached today's limit for changing visuals." };
   }
 }
 

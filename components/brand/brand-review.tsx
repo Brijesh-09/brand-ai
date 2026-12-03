@@ -48,6 +48,7 @@ export function BrandReview() {
   const [uploading, setUploading] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
+  const [usePhotos, setUsePhotos] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export function BrandReview() {
         if (r.brand?.profile) setDraft(r.brand.profile);
         setGoal((r.brand?.goal as GoalId | null) ?? null);
         setLogoUrl(r.brand?.logoSignedUrl ?? null);
+        setUsePhotos(!!r.brand?.photosAuthorized);
       })
       .catch(() => setBrand(null));
   }, []);
@@ -86,6 +88,16 @@ export function BrandReview() {
       if (previous !== g) void api("/api/ideas", { method: "POST" }).catch(() => {});
     } catch (err) {
       setGoal(previous);
+      toast.error((err as Error).message);
+    }
+  }
+
+  async function togglePhotos(next: boolean) {
+    setUsePhotos(next);
+    try {
+      await api("/api/brand/photos", { method: "PUT", json: { authorized: next } });
+    } catch (err) {
+      setUsePhotos(!next);
       toast.error((err as Error).message);
     }
   }
@@ -231,6 +243,32 @@ export function BrandReview() {
         <h2 className="mb-3 text-sm font-medium">What should your posts do for you?</h2>
         <GoalPicker value={goal} onChange={pickGoal} />
       </motion.section>
+
+      {brand.photos.length ? (
+        <motion.label
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease, delay: 0.2 }}
+          className="mt-4 flex cursor-pointer items-center gap-4 rounded-2xl border border-border/70 bg-background p-3.5 transition hover:border-foreground/25"
+        >
+          <div className="flex -space-x-2">
+            {brand.photos.slice(0, 4).map((p, i) =>
+              p.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={i} src={p.url} alt={p.description} className="size-10 rounded-lg border-2 border-background object-cover shadow-sm" />
+              ) : null,
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">Use photos from my website</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {brand.photos.length} found. We&apos;ll mix them with generated imagery where they fit.
+            </div>
+          </div>
+          <input type="checkbox" className="peer sr-only" checked={usePhotos} onChange={(e) => togglePhotos(e.target.checked)} />
+          <span className="relative h-6 w-10 shrink-0 rounded-full bg-muted transition-colors peer-checked:bg-brand after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+        </motion.label>
+      ) : null}
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }} className="mt-8 flex flex-col items-center gap-3">
         <Button onClick={() => save(true)} disabled={!!saving} className="h-12 w-full max-w-sm rounded-full text-[15px]">

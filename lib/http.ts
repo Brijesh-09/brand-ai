@@ -3,16 +3,9 @@ import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public code?: string,
-    public extra?: Record<string, unknown>,
-  ) {
-    super(message);
-  }
-}
+import { HttpError } from "./errors";
+
+export { HttpError };
 
 export function json(data: unknown, init?: number | ResponseInit) {
   return NextResponse.json(data, typeof init === "number" ? { status: init } : init);

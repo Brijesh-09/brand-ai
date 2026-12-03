@@ -33,8 +33,8 @@ export const config = {
     concurrency: int("TEXT_CONCURRENCY", 2),
     maxRetries: int("TEXT_MAX_RETRIES", 4),
     /** Longest server-suggested rate-limit wait we will sit through before failing. */
-    maxRetryWaitMs: int("TEXT_MAX_RETRY_WAIT_MS", 45_000),
-    timeoutMs: int("TEXT_TIMEOUT_MS", 120_000),
+    maxRetryWaitMs: int("TEXT_MAX_RETRY_WAIT_MS", 20_000),
+    timeoutMs: int("TEXT_TIMEOUT_MS", 90_000),
     /** Proofreading is a polish step: skip it if it takes longer than this so jobs stay within limits. */
     proofreadBudgetMs: int("PROOFREAD_BUDGET_MS", 45_000),
   },
@@ -48,9 +48,9 @@ export const config = {
     },
     /** Long edge in px requested from the provider (renderer upscales/crops to 1080x1350). */
     maxEdge: int("IMAGE_MAX_EDGE", 1280),
-    timeoutMs: int("IMAGE_TIMEOUT_MS", 90_000),
+    timeoutMs: int("IMAGE_TIMEOUT_MS", 45_000),
     /** Parallel provider calls per server instance. */
-    concurrency: int("IMAGE_CONCURRENCY", 3),
+    concurrency: int("IMAGE_CONCURRENCY", 6),
     /** Keep a copy of every raw generated image in Supabase Storage. */
     storeRaw: process.env.IMAGE_STORE_RAW !== "false",
     limits: {
@@ -91,9 +91,37 @@ export const config = {
     userScansPerDay: int("USER_SCAN_LIMIT_PER_DAY", 10),
     /** Idea refreshes per subject per day. */
     ideasPerDay: int("IDEAS_LIMIT_PER_DAY", 20),
+    /** Image uploads per day. */
+    guestUploadsPerDay: int("GUEST_UPLOAD_LIMIT_PER_DAY", 6),
+    userUploadsPerDay: int("USER_UPLOAD_LIMIT_PER_DAY", 60),
+    /** Background/visual swaps per user per day. */
+    userVisualSwapsPerDay: int("USER_VISUAL_SWAP_LIMIT_PER_DAY", 40),
+    /** Max upload size in bytes. */
+    uploadMaxBytes: int("UPLOAD_MAX_BYTES", 12_000_000),
+    /** Longest an upload waits for Gemini's image analysis (it continues without one). */
+    uploadAnalysisBudgetMs: int("UPLOAD_ANALYSIS_BUDGET_MS", 20_000),
     conceptsPerRequest: 3,
     carouselSlides: 5,
     carouselImagesPerConcept: int("CAROUSEL_IMAGES_PER_CONCEPT", 2),
+    /** Scenes per reel (each scene gets its own generated image). */
+    reelScenes: Math.min(5, Math.max(2, int("REEL_SCENES", 3))),
+    /** Wall-clock budget for one generation job; keep below the function limit (maxDuration 300s). */
+    jobBudgetMs: int("JOB_BUDGET_MS", 270_000),
+    /** Time reserved at the end of a job for rendering, encoding and uploads. */
+    renderReserveMs: int("RENDER_RESERVE_MS", 45_000),
+  },
+  trends: {
+    /** Free live sources to ingest: google-trends (trending searches), google-news (industry headlines). Empty disables live data. */
+    sources: (process.env.TREND_SOURCES ?? "google-trends,google-news")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    /** Extra public RSS feeds as JSON: [{"name","url","region","categories"}]. */
+    rssFeeds: process.env.TREND_RSS_FEEDS || "",
+    /** How long personalised trend picks are reused before being recomputed. */
+    picksTtlMs: int("TREND_PICKS_TTL_MS", 24 * 3_600_000),
+    /** Bearer secret for the scheduled refresh endpoint (/api/cron/trends). */
+    cronSecret: process.env.CRON_SECRET,
   },
   crawl: {
     maxPages: int("CRAWL_MAX_PAGES", 6),

@@ -18,7 +18,9 @@ export const GET = handle(async (req: Request) => {
     .order("created_at", { ascending: false })
     .limit(limit);
   const rows = data ?? [];
-  const covers = rows.flatMap((g) => (g.concepts as { slides: SlideFile[] }[]).map((c) => c.slides?.[0]?.path).filter(Boolean) as string[]);
+  // Reels use their PNG cover frame as the thumbnail.
+  const coverOf = (s?: SlideFile) => (s ? (s.posterPath ?? s.path) : undefined);
+  const covers = rows.flatMap((g) => (g.concepts as { slides: SlideFile[] }[]).map((c) => coverOf(c.slides?.[0])).filter(Boolean) as string[]);
   const urls = await signedUrls(covers).catch(() => ({}) as Record<string, string>);
   return json({
     generations: rows.map((g) => ({
@@ -29,7 +31,7 @@ export const GET = handle(async (req: Request) => {
       createdAt: g.created_at,
       concepts: (g.concepts as { id: string; position: number; status: string; slides: SlideFile[]; direction: { name?: string } | null }[])
         .sort((a, b) => a.position - b.position)
-        .map((c) => ({ id: c.id, status: c.status, name: c.direction?.name ?? null, cover: c.slides?.[0]?.path ? urls[c.slides[0].path] ?? null : null, slideCount: c.slides?.length ?? 0 })),
+        .map((c) => ({ id: c.id, status: c.status, name: c.direction?.name ?? null, cover: coverOf(c.slides?.[0]) ? urls[coverOf(c.slides[0])!] ?? null : null, slideCount: c.slides?.length ?? 0 })),
     })),
   });
 });

@@ -3,11 +3,17 @@ import { config } from "@/lib/config";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function uploadFile(path: string, data: Buffer, contentType: string) {
-  const { error } = await supabaseAdmin()
-    .storage.from(config.supabase.bucket)
-    .upload(path, data, { contentType, upsert: true, cacheControl: "31536000" });
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-  return path;
+  // Storage occasionally fails transiently (network/5xx with no message): retry with backoff.
+  let last = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { error } = await supabaseAdmin()
+      .storage.from(config.supabase.bucket)
+      .upload(path, data, { contentType, upsert: true, cacheControl: "31536000" });
+    if (!error) return path;
+    last = error.message || (error as { name?: string }).name || "storage error";
+    await new Promise((r) => setTimeout(r, 600 * 2 ** attempt));
+  }
+  throw new Error(`Upload failed: ${last}`);
 }
 
 export async function uploadPng(path: string, data: Buffer) {

@@ -1,13 +1,13 @@
 import "server-only";
 import type { JobStep } from "@/lib/schemas";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { ownerColumns, type Viewer } from "@/lib/security/identity";
+import { ownerColumns, type Owner } from "@/lib/owner";
 
 export const STALE_JOB_MS = 8 * 60 * 1000;
 
 export async function createJob(opts: {
   kind: "scan" | "generate" | "regenerate";
-  viewer: Viewer;
+  viewer: Owner;
   brandId?: string | null;
   generationId?: string | null;
   steps: { key: string; label: string }[];

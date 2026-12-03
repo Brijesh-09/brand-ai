@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["lib/render/**"],
+    files: ["lib/render/**", "lib/design/**"],
     rules: {
       // Satori renders these server-side to PNG; next/image and alt text do not apply.
       "@next/next/no-img-element": "off",

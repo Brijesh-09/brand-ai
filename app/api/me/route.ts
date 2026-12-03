@@ -2,6 +2,7 @@ import { config, missingEnv } from "@/lib/config";
 import { handle, json } from "@/lib/http";
 import { peekViewer } from "@/lib/security/identity";
 import { usageSummary } from "@/lib/usage";
+import { stockEnabled, stockProviders } from "@/lib/design/stock";
 
 export const GET = handle(async () => {
   const missing = missingEnv();
@@ -12,5 +13,6 @@ export const GET = handle(async () => {
     usage,
     limits: { guestPosts: config.limits.guestPosts, guestConceptsPerRequest: config.limits.guestConceptsPerRequest },
     setup: { missing },
+    features: { stock: stockEnabled(), stockProviders: stockProviders() },
   });
 });

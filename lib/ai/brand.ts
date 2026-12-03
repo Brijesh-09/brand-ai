@@ -32,6 +32,9 @@ const AnalysisSchema = z.object({
     body: z.string().describe("Google Fonts family for body text, same rule"),
     detected: z.array(z.string()).describe("Font family names actually detected on the website"),
   }),
+  photos: z
+    .array(z.object({ index: z.number().int(), description: z.string().describe("What the photo shows, in 8-15 words"), usable: z.boolean().describe("True only for real, good-quality photos of the business's work, products, spaces or people that could be reused in its social posts. False for logos, icons, banners with text, screenshots, UI, collages, stock-looking filler or low quality.") }))
+    .describe("One entry per attached website image, using its number as index"),
   logoLooksValid: z.boolean().describe("True ONLY if the attached candidate logo image shows this brand's name/wordmark or a distinctive brand mark. False for generic UI icons (search magnifier, cart, bag, menu, user, arrows), social icons, product photos or unrelated graphics."),
 });
 
@@ -42,7 +45,9 @@ Rules:
 - For colors, choose from the extracted candidates and logo colors whenever possible; weights show how prominent each was in the site's CSS.
 - If text is not in English, still write the profile in English but keep the business's own product names.`;
 
-export async function analyzeBrand(crawl: CrawlResult, user?: string): Promise<BrandProfile> {
+export type PhotoNote = { index: number; description: string; usable: boolean };
+
+export async function analyzeBrand(crawl: CrawlResult, user?: string): Promise<{ profile: BrandProfile; photos: PhotoNote[] }> {
   const pages = crawl.pages
     .map((p, i) => `### Page ${i + 1}: ${p.url}\nTitle: ${p.title}\nMeta: ${p.description}\nHeadings: ${p.headings.slice(0, 12).join(" | ")}\n${p.text.slice(0, i === 0 ? 6000 : 3000)}`)
     .join("\n\n")
@@ -63,7 +68,7 @@ export async function analyzeBrand(crawl: CrawlResult, user?: string): Promise<B
   if (crawl.logo) {
     input.push({ type: "input_text", text: "Candidate logo image:" }, imagePart(crawl.logo.png, "image/png"));
   }
-  crawl.images.slice(0, 3).forEach((img, i) => {
+  crawl.images.slice(0, 6).forEach((img, i) => {
     input.push({ type: "input_text", text: `Website image ${i + 1}${img.alt ? ` (alt: ${img.alt})` : ""}:` }, imagePart(img.jpeg));
   });
 
@@ -77,13 +82,18 @@ export async function analyzeBrand(crawl: CrawlResult, user?: string): Promise<B
   });
 
   const fonts = await verifyFonts(result.fonts.heading, result.fonts.body);
-  const { logoLooksValid, ...rest } = result;
-  return normalizeProfile({
-    ...rest,
-    fonts: { ...fonts, detected: result.fonts.detected.slice(0, 6) },
-    logoUrl: logoLooksValid ? "pending" : null,
-    website: crawl.finalUrl,
-  });
+  const { logoLooksValid, photos, ...rest } = result;
+  // The logo (if any) was attached before the photos, so photo numbering starts at 1 in the prompt.
+  const photoNotes = photos.filter((p) => p.index >= 1 && p.index <= crawl.images.length).map((p) => ({ ...p, index: p.index - 1 }));
+  return {
+    profile: normalizeProfile({
+      ...rest,
+      fonts: { ...fonts, detected: result.fonts.detected.slice(0, 6) },
+      logoUrl: logoLooksValid ? "pending" : null,
+      website: crawl.finalUrl,
+    }),
+    photos: photoNotes,
+  };
 }
 
 async function verifyFonts(heading: string, body: string) {
@@ -91,7 +101,7 @@ async function verifyFonts(heading: string, body: string) {
   return { heading: h ? heading : "Inter", body: b ? body : "Inter" };
 }
 
-const ManualSchema = AnalysisSchema.omit({ logoLooksValid: true });
+const ManualSchema = AnalysisSchema.omit({ logoLooksValid: true, photos: true });
 
 /** Build a full profile from details the user typed in (used when scanning fails). */
 export async function profileFromManual(input: {

@@ -26,4 +26,4 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
-export const APP_NAME = "Onbrand";
+export const APP_NAME = "Lumora";
