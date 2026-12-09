@@ -48,7 +48,7 @@ Each idea has a title, hook, angle, objective, format, visual direction, caption
 | Timeliness | 15% | Days until the seasonal moment vs its lead time, or the age of the live item |
 | Originality | 20% | Token similarity against past ideas (`brands.idea_history`) and generated topics |
 
-`pickRanked` keeps the best 5. It drops near-duplicates, allows at most two ideas per category and includes at least one reel, one carousel and one single post.
+`pickRanked` keeps the best 5. It drops near-duplicates, allows at most two ideas per category and includes at least one carousel and one single post.
 
 ## Trend Intelligence Engine
 

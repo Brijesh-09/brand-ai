@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Check, Clapperboard, GalleryHorizontalEnd, Loader2, Lock, PencilLine, RefreshCw, Smartphone, Sparkles, Square, TrendingUp, Wand2 } from "lucide-react";
+import { CalendarDays, Check, GalleryHorizontalEnd, Loader2, Lock, PencilLine, RefreshCw, Smartphone, Sparkles, Square, TrendingUp, Wand2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -81,7 +81,7 @@ export function CreateStudio() {
   const initialFormat = params.get("format");
   const validFormat = (f: string | null) => (FORMAT_OPTIONS.some((o) => o.id === f) ? (f as ContentFormat) : null);
   const [formatChoice, setFormat] = useState<ContentFormat>(validFormat(initialFormat) ?? "single");
-  // Sidebar shortcuts (/create?format=reel) change the query without remounting this page.
+  // Sidebar shortcuts (/create?format=story) change the query without remounting this page.
   const [seenFormatParam, setSeenFormatParam] = useState(initialFormat);
   if (seenFormatParam !== initialFormat) {
     setSeenFormatParam(initialFormat);
@@ -315,7 +315,7 @@ export function CreateStudio() {
             <span className="absolute inset-0 bg-gradient-brand opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-disabled:opacity-0" />
             <span className="relative inline-flex items-center gap-2">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-              {busy ? "Starting…" : isGuest ? "Create my free post" : format === "reel" ? "Create 3 reels" : format === "story" ? "Create 3 stories" : "Create 3 concepts"}
+              {busy ? "Starting…" : isGuest ? "Create my free post" : format === "story" ? "Create 3 stories" : "Create 3 concepts"}
             </span>
           </button>
           <span className="text-center text-xs text-muted-foreground lg:text-right">
@@ -339,7 +339,6 @@ const FORMAT_OPTIONS: { id: ContentFormat; label: string; noun: string; sub: str
   { id: "single", label: "Post", noun: "single post", sub: "4:5 image", icon: Square },
   { id: "carousel", label: "Carousel", noun: "carousel", sub: "5 slides · 4:5", icon: GalleryHorizontalEnd },
   { id: "story", label: "Story", noun: "story", sub: "9:16 image", icon: Smartphone },
-  { id: "reel", label: "Reel", noun: "reel", sub: "9:16 video · ~10s", icon: Clapperboard },
 ];
 
 function FormatOption({ active, locked, onClick, icon, title, sub }: { active: boolean; locked?: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string }) {

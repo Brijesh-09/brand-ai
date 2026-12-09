@@ -12,7 +12,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Brain, title: "Understands your business", body: "Ideas come from your actual products, services and customer problems, not generic templates." },
   { icon: LayoutTemplate, title: "Three genuinely different concepts", body: "Each request explores different compositions, stories and imagery, not just new background colors." },
-  { icon: Layers, title: "Posts, carousels, stories and reels", body: "Feed posts, five-slide carousels, 9:16 stories and short motion reels, all in your brand." },
+  { icon: Layers, title: "Posts, carousels and stories", body: "Feed posts, five-slide carousels and 9:16 stories, all in your brand." },
   { icon: Type, title: "Pixel-perfect text", body: "Headlines are typeset by our renderer in your brand fonts, never garbled by an image model." },
   { icon: ShieldCheck, title: "Checked before you see it", body: "Every design is validated for readability, contrast, spelling, clipping and exact dimensions." },
   { icon: Download, title: "Ready to post", body: "Download PNGs or a carousel ZIP and copy your caption and hashtags in one click." },
@@ -39,7 +39,7 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.12}>
             <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Enter your website. Lumora learns your business, colors, fonts and voice, then creates posts, carousels, stories and reels you’d be proud to publish.
+              Enter your website. Lumora learns your business, colors, fonts and voice, then creates posts, carousels and stories you’d be proud to publish.
             </p>
           </Reveal>
           <Reveal delay={0.18} className="mt-8 max-w-xl">

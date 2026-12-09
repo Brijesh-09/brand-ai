@@ -4,7 +4,7 @@ import type { CompositionId, VisualStyle } from "../types";
 
 /** Where text and design elements will sit, so generated backdrops leave room for them. */
 export function negativeSpaceFor(composition: CompositionId, format: ContentFormat) {
-  const vertical = format === "story" || format === "reel";
+  const vertical = format === "story";
   switch (composition) {
     case "fullbleed":
       return vertical
@@ -36,7 +36,7 @@ const STYLE_LOOK: Record<VisualStyle, string> = {
 /** Build a text-free generation prompt from a visual brief. */
 export function briefToPrompt(d: ImageDirective, o: { profile: BrandProfile; style?: VisualStyle; composition: CompositionId; format: ContentFormat; styleReference?: string | null; themeInstructions?: string }) {
   const b: VisualBrief | null = d.brief;
-  const vertical = o.format === "story" || o.format === "reel";
+  const vertical = o.format === "story";
   const parts = b
     ? [
         `${b.subject}.`,

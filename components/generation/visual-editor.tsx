@@ -9,7 +9,6 @@ import { useMe } from "@/components/app/me-provider";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/client/api";
 import type { BrandView, UploadView } from "@/lib/client/types";
-import type { ContentFormat } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 type Source = "generate" | "stock" | "brand" | "upload" | "abstract";
@@ -39,7 +38,6 @@ export function VisualEditor({
   open,
   onOpenChange,
   conceptId,
-  format,
   slideCount,
   currentSlide,
   onStarted,
@@ -47,7 +45,6 @@ export function VisualEditor({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   conceptId: string;
-  format: ContentFormat;
   slideCount: number;
   currentSlide: number;
   onStarted: () => void;
@@ -55,7 +52,7 @@ export function VisualEditor({
   const { me } = useMe();
   const stock = !!me?.features?.stock;
   const multi = slideCount > 1;
-  const [target, setTarget] = useState<"all" | number>(multi && format === "reel" ? currentSlide : multi ? currentSlide : "all");
+  const [target, setTarget] = useState<"all" | number>(multi ? currentSlide : "all");
   const [source, setSource] = useState<Source>("generate");
   const [prompt, setPrompt] = useState("");
   const [query, setQuery] = useState("");
@@ -116,7 +113,7 @@ export function VisualEditor({
     }
   }
 
-  const noun = format === "reel" ? "scene" : "slide";
+  const noun = "slide";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -133,7 +130,7 @@ export function VisualEditor({
             </Chip>
             {Array.from({ length: slideCount }).map((_, i) => (
               <Chip key={i} on={target === i} onClick={() => setTarget(i)}>
-                {noun === "scene" ? "Scene" : "Slide"} {i + 1}
+                Slide {i + 1}
               </Chip>
             ))}
           </div>

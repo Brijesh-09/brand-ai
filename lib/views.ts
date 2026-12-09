@@ -1,6 +1,6 @@
 import "server-only";
 import { HttpError } from "@/lib/errors";
-import type { BrandProfile, ConceptDirection, ConceptView, ContentIdea, GenerationView, JobStep, SlideFile, ValidationReport } from "@/lib/schemas";
+import { FORMATS, type BrandProfile, type ConceptDirection, type ConceptView, type ContentIdea, type GenerationView, type JobStep, type SlideFile, type ValidationReport } from "@/lib/schemas";
 import type { Viewer } from "@/lib/security/identity";
 import { signedUrls } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -36,6 +36,11 @@ export type BrandView = {
   updatedAt: string;
 };
 
+/** Ideas saved before reels were removed may still suggest one: offer a single post instead. */
+export function withSupportedFormat(idea: ContentIdea): ContentIdea {
+  return (FORMATS as readonly string[]).includes(idea.suggestedFormat) ? idea : { ...idea, suggestedFormat: "single" };
+}
+
 export async function currentBrandRow(viewer: Viewer) {
   const col = viewer.kind === "user" ? "user_id" : "guest_id";
   const val = viewer.kind === "user" ? viewer.userId : viewer.guestId;
@@ -64,7 +69,7 @@ export async function brandView(row: Record<string, unknown> | null): Promise<Br
     source: row.source as BrandView["source"],
     websiteUrl: (row.website_url as string) ?? null,
     profile,
-    ideas: (row.ideas as ContentIdea[]) ?? [],
+    ideas: ((row.ideas as ContentIdea[]) ?? []).map(withSupportedFormat),
     logoSignedUrl,
     assets: (row.assets as BrandView["assets"]) ?? null,
     photos: (rawAssets?.photos ?? []).map((p) => ({ url: urls[p.path] ?? null, description: p.description })),
@@ -87,8 +92,9 @@ export async function generationView(id: string, viewer: Viewer): Promise<Genera
   const db = supabaseAdmin();
   const { data: gen } = await db.from("generations").select("*, brands(profile)").eq("id", id).maybeSingle();
   assertOwns(gen, viewer, "generation");
+  if (!(FORMATS as readonly string[]).includes(gen!.format)) throw new HttpError(404, "We couldn't find that generation.");
   const { data: concepts } = await db.from("concepts").select("*").eq("generation_id", id).order("position");
-  const paths = (concepts ?? []).flatMap((c) => ((c.slides as SlideFile[]) ?? []).flatMap((s) => (s.posterPath ? [s.path, s.posterPath] : [s.path])));
+  const paths = (concepts ?? []).flatMap((c) => ((c.slides as SlideFile[]) ?? []).map((s) => s.path));
   const urls = await signedUrls(paths).catch(() => ({}) as Record<string, string>);
   const { data: job } = await db.from("jobs").select("*").eq("generation_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
@@ -118,7 +124,7 @@ export function conceptView(c: Record<string, unknown>, urls: Record<string, str
     design: (c.validation as ValidationReport | null)?.theme ? `${(c.validation as ValidationReport).theme!.name} · ${(c.validation as ValidationReport).theme!.composition}` : null,
     caption: (c.caption as string) ?? null,
     hashtags: (c.hashtags as string[]) ?? [],
-    slides: ((c.slides as SlideFile[]) ?? []).map((s) => ({ ...s, url: urls[s.path], posterUrl: s.posterPath ? urls[s.posterPath] : undefined })),
+    slides: ((c.slides as SlideFile[]) ?? []).map((s) => ({ ...s, url: urls[s.path] })),
     validation: (c.validation as ValidationReport) ?? null,
     error: (c.error as string) ?? null,
     version: (c.version as number) ?? 1,

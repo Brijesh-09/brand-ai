@@ -17,7 +17,7 @@ export const maxDuration = 300;
 
 const Body = z.object({
   topic: z.string().trim().min(3, "Describe your post topic in a few words.").max(300),
-  format: z.enum(["single", "carousel", "story", "reel"]),
+  format: z.enum(["single", "carousel", "story"]),
   ideaId: z.string().max(64).optional().nullable(),
   /** The user's own images and how to use each one. */
   uploads: z.array(z.object({ id: z.string().uuid(), role: UploadRoleSchema })).max(5).optional(),
@@ -31,7 +31,7 @@ export const POST = handle(async (req: Request) => {
 
   const isGuest = viewer.kind === "guest";
   if (isGuest && body.format !== "single") {
-    const name = { carousel: "Carousels", story: "Stories", reel: "Reels" }[body.format];
+    const name = { carousel: "Carousels", story: "Stories" }[body.format];
     throw new HttpError(403, `${name} are available with a free account.`, "auth_required");
   }
   const count = isGuest ? Math.max(1, Math.min(config.limits.guestConceptsPerRequest, config.limits.conceptsPerRequest)) : config.limits.conceptsPerRequest;

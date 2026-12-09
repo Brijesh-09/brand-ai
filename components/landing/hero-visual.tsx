@@ -96,7 +96,7 @@ export function HeroVisual() {
         </div>
         <div className="text-left leading-tight">
           <div className="text-[13px] font-semibold">Brand profile ready</div>
-          <div className="text-[11px] text-muted-foreground">Posts · Carousels · Stories · Reels</div>
+          <div className="text-[11px] text-muted-foreground">Posts · Carousels · Stories</div>
         </div>
       </motion.div>
     </div>

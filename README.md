@@ -1,6 +1,8 @@
 # Lumora: brand-aware Instagram content creator
 
-Enter a website, and Lumora learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts, five-slide carousels, 9:16 stories and short motion reels that look like the brand made them.
+Enter a website, and Lumora learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts, five-slide carousels and 9:16 stories that look like the brand made them.
+
+> **Beta:** this branch (`main`) is the free beta and has no video. Reels, stock video and motion rendering live on the `full-version` branch.
 
 ## Quick start
 
@@ -36,11 +38,9 @@ Set `GUEST_TOKEN_SECRET` to a random string of 32 characters or more. It signs g
 
 The image code lives in `lib/images/`. `service.ts` handles rate limits, usage records, concurrency, retries, base64 decoding/validation and Storage uploads. `registry.ts` picks the provider. To add Gemini, fal.ai or another FLUX host, implement `ImageProvider` and register it. Set `IMAGE_GENERATION_PROVIDER=openai` to use OpenAI images instead.
 
-### 5. Stories and reels
+### 5. Stories
 
-Run `supabase/migrations/20261130000000_story_reel_formats.sql`. It allows the `story` and `reel` formats and lets the storage bucket hold MP4 files.
-
-Reels are rendered by `lib/video` using the bundled `ffmpeg-static` binary (override it with `FFMPEG_PATH`). Each scene is an AI image with a slow camera move. Its text is typeset in the brand fonts and animated in, and the scenes cross-fade into an H.264 MP4 of about 9 seconds at 1080×1920. `REEL_SCENES` sets the number of scenes (default 3). `VIDEO_PROVIDER` selects the renderer: `motion` is the only one today, and an AI video model can be added later.
+Run `supabase/migrations/20261130000000_story_reel_formats.sql`. It allows the `story` format (1080×1920). The migration also permits a `reel` format and MP4 files for the `full-version` branch; `main` doesn't use them.
 
 ### 6. Optional: Firecrawl
 
@@ -96,4 +96,4 @@ npm run test:render -- /tmp/out                 # render all layout families to 
 
 ## Content strategy and trends
 
-Ideas come from goal playbooks, a library of 35 content patterns, a seasonal calendar and free live trend sources (Google Trends, Google News RSS). They are ranked on brand relevance, goal fit, timeliness and originality, and the selected idea's strategy is passed to the design engine. The **Trending now** page (`/trends`) shows personalised picks you can turn into a post, story or reel in one click. See [docs/strategy-engine.md](docs/strategy-engine.md). Run `npm run test:strategy` for an offline check.
+Ideas come from goal playbooks, a library of 35 content patterns, a seasonal calendar and free live trend sources (Google Trends, Google News RSS). They are ranked on brand relevance, goal fit, timeliness and originality, and the selected idea's strategy is passed to the design engine. The **Trending now** page (`/trends`) shows personalised picks you can turn into a post or story in one click. See [docs/strategy-engine.md](docs/strategy-engine.md). Run `npm run test:strategy` for an offline check.

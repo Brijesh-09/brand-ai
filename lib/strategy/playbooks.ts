@@ -38,7 +38,6 @@ export const PLAYBOOKS: Record<GoalId, GoalPlaybook> = {
     ctas: ['Invite a DM with a keyword ("DM us FLUTED for the finish guide")', "Point to the link in bio for the full range", "Invite a save for when they're ready to choose"],
     formats: [
       { format: "carousel", why: "room to handle objections and show detail" },
-      { format: "reel", why: "shows the product in use and transformations" },
       { format: "single", why: "one sharp benefit or proof point" },
       { format: "story", why: "low-friction replies and DMs" },
     ],
@@ -59,7 +58,6 @@ export const PLAYBOOKS: Record<GoalId, GoalPlaybook> = {
     hooks: ["Contrarian statement", "'Nobody tells you…'", "Unexpected comparison", "Relatable confession from the audience's point of view"],
     ctas: ["Invite a send or tag ('Send this to someone who…')", "Invite a follow for the series"],
     formats: [
-      { format: "reel", why: "the format Instagram shows most to non-followers" },
       { format: "carousel", why: "swipes and re-shows boost distribution" },
       { format: "single", why: "a striking, shareable statement" },
       { format: "story", why: "keeps new followers warm" },
@@ -83,7 +81,6 @@ export const PLAYBOOKS: Record<GoalId, GoalPlaybook> = {
       { format: "carousel", why: "the most saved format on Instagram" },
       { format: "story", why: "polls, questions and quick replies" },
       { format: "single", why: "this-or-that and opinion prompts" },
-      { format: "reel", why: "quick tips people rewatch" },
     ],
     avoid: ["engagement bait without value ('comment YES')", "vague questions"],
   },
@@ -103,7 +100,6 @@ export const PLAYBOOKS: Record<GoalId, GoalPlaybook> = {
     ctas: ["Invite a follow for more behind the scenes", "Ask about the reader's own experience", "Invite questions for a future post"],
     formats: [
       { format: "carousel", why: "space to teach and show expertise" },
-      { format: "reel", why: "process and craft in motion" },
       { format: "single", why: "one principle or standard" },
       { format: "story", why: "candid behind the scenes" },
     ],

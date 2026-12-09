@@ -103,8 +103,6 @@ export const config = {
     conceptsPerRequest: 3,
     carouselSlides: 5,
     carouselImagesPerConcept: int("CAROUSEL_IMAGES_PER_CONCEPT", 2),
-    /** Scenes per reel (each scene gets its own generated image). */
-    reelScenes: Math.min(5, Math.max(2, int("REEL_SCENES", 3))),
     /** Wall-clock budget for one generation job; keep below the function limit (maxDuration 300s). */
     jobBudgetMs: int("JOB_BUDGET_MS", 270_000),
     /** Time reserved at the end of a job for rendering, encoding and uploads. */

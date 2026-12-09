@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SLIDE_ROLES, type ConceptDirection } from "@/lib/schemas";
-import { ABSTRACT_KINDS, COMPOSITIONS, IMAGE_MOTIONS, SURFACES, TEXT_INS, TRANSITIONS, VISUAL_STYLES, type VisualStyle } from "./types";
+import { ABSTRACT_KINDS, COMPOSITIONS, SURFACES, VISUAL_STYLES, type VisualStyle } from "./types";
 
 /** A photographer/art-director brief for one visual. Turned into a generation prompt or a stock query. */
 export const VisualBriefSchema = z.object({
@@ -15,7 +15,7 @@ export const VisualBriefSchema = z.object({
 });
 export type VisualBrief = z.infer<typeof VisualBriefSchema>;
 
-export const IMAGE_SOURCES = ["brand", "upload", "stock", "video", "generate", "abstract", "none"] as const;
+export const IMAGE_SOURCES = ["brand", "upload", "stock", "generate", "abstract", "none"] as const;
 export type ImageSource = (typeof IMAGE_SOURCES)[number];
 
 /** Where a slide's visual should come from. Text, logos and shapes are never part of an image. */
@@ -23,11 +23,11 @@ export const ImageDirectiveSchema = z.object({
   source: z
     .enum(IMAGE_SOURCES)
     .describe(
-      "brand = the brand's own website photo (only if listed); upload = the user's uploaded image (only if listed); stock = stock photo search; video = stock video clip (reels only, if available); generate = new AI image from the brief; abstract = designed gradient/texture/shape backdrop (no photo); none = typography only",
+      "brand = the brand's own website photo (only if listed); upload = the user's uploaded image (only if listed); stock = stock photo search; generate = new AI image from the brief; abstract = designed gradient/texture/shape backdrop (no photo); none = typography only",
     ),
   brandPhoto: z.number().int().nullable().describe("Index of the brand photo when source is brand, else null"),
   upload: z.number().int().nullable().describe("Index of the user upload when source is upload, else null"),
-  stockQuery: z.string().nullable().describe("2-5 word stock search query when source is stock or video, else null"),
+  stockQuery: z.string().nullable().describe("2-5 word stock search query when source is stock, else null"),
   abstract: z.enum(ABSTRACT_KINDS).nullable().describe("Backdrop kind when source is abstract, else null"),
   brief: VisualBriefSchema.nullable().describe("Visual brief for generate/stock (also the fallback), else null"),
   prompt: z.string().nullable().describe("Only when there is no brief: a short text-free image prompt; else null"),
@@ -44,14 +44,6 @@ export const DesignSlideSchema = z.object({
   image: ImageDirectiveSchema,
 });
 
-export const SceneSchema = z.object({
-  durationSec: z.number().min(2).max(5),
-  imageMotion: z.enum(IMAGE_MOTIONS),
-  textIn: z.enum(TEXT_INS),
-  transition: z.enum(TRANSITIONS).describe("Transition into the next scene"),
-});
-export type Scene = z.infer<typeof SceneSchema>;
-
 export const DesignConceptSchema = z.object({
   name: z.string(),
   direction: z.string().describe("Creative direction: why this theme, layout and story fit the brand and goal"),
@@ -63,7 +55,6 @@ export const DesignConceptSchema = z.object({
   slides: z.array(DesignSlideSchema),
   caption: z.string(),
   hashtags: z.array(z.string()),
-  timeline: z.array(SceneSchema).nullable().describe("Reels only: one entry per scene, else null"),
 });
 export type DesignConcept = z.infer<typeof DesignConceptSchema>;
 
@@ -77,7 +68,7 @@ export type AssetRef = {
   source: Exclude<ImageSource, "none">;
   /** Storage path for brand photos, uploads and generated images. */
   path?: string | null;
-  /** Remote URL for stock photos/videos. */
+  /** Remote URL for stock photos. */
   url?: string | null;
   /** Abstract backdrop recipe. */
   abstract?: { kind: string; seed: number } | null;
@@ -100,7 +91,6 @@ export type DesignDirection = ConceptDirection & {
   slideImages: ImageDirective[];
   /** Resolved visuals per slide (null = typography only). Absent on older designs. */
   slideAssets?: (AssetRef | null)[];
-  timeline: Scene[] | null;
 };
 
 export function isDesignDirection(d: unknown): d is DesignDirection {

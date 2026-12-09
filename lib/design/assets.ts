@@ -9,7 +9,6 @@ import type { BrandProfile, ContentFormat } from "@/lib/schemas";
 import { downloadFile, uploadFile } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { effectiveRole, type UploadAsset } from "@/lib/uploads/types";
-import { posterFrame } from "@/lib/video/motion";
 import { COMPOSITION_DEFS } from "./compositions";
 import type { BrandPhoto } from "./director";
 import { FORMATS, type SlideImages } from "./render";
@@ -24,7 +23,6 @@ export type AssetStats = {
   brand: number;
   upload: number;
   stock: number;
-  video: number;
   generated: number;
   abstract: number;
   reused: number;
@@ -53,7 +51,7 @@ export type AssetContext = {
   honorChoice?: boolean;
 };
 
-const emptyStats = (): AssetStats => ({ brand: 0, upload: 0, stock: 0, video: 0, generated: 0, abstract: 0, reused: 0, none: 0, regenerated: 0, missing: 0 });
+const emptyStats = (): AssetStats => ({ brand: 0, upload: 0, stock: 0, generated: 0, abstract: 0, reused: 0, none: 0, regenerated: 0, missing: 0 });
 
 const fileCache = new Map<string, Promise<Buffer | null>>();
 function loadStored(path: string) {
@@ -141,30 +139,26 @@ export function heroFrame(direction: DesignDirection, format: ContentFormat) {
   return boxes.hero ?? boxes.accent ?? { w: 1080, h: FORMATS[format].h };
 }
 
-const toImages = (direction: DesignDirection, buf: Buffer | null, ref: AssetRef | null, video: Buffer | null = null): SlideImages => {
+const toImages = (direction: DesignDirection, buf: Buffer | null, ref: AssetRef | null): SlideImages => {
   if (!buf) return {};
   const slot = direction.composition === "poster" ? { accent: buf } : { hero: buf };
   // Abstract backdrops are already designed in the brand palette: no treatment or grading.
-  return { ...slot, preserve: !!ref?.preserve || ref?.source === "abstract", fit: ref?.fit ?? "cover", focus: ref?.focus ?? null, video };
+  return { ...slot, preserve: !!ref?.preserve || ref?.source === "abstract", fit: ref?.fit ?? "cover", focus: ref?.focus ?? null };
 };
 
 /** Reload a previously resolved visual (no provider calls). */
-export async function loadAssetRef(ref: AssetRef, ctx: Pick<AssetContext, "profile" | "direction" | "format">): Promise<{ buf: Buffer | null; video: Buffer | null }> {
+export async function loadAssetRef(ref: AssetRef, ctx: Pick<AssetContext, "profile" | "direction" | "format">): Promise<{ buf: Buffer | null }> {
   if (ref.source === "abstract" && ref.abstract) {
     const f = FORMATS[ctx.format];
-    return { buf: await renderAbstract(ref.abstract.kind as AbstractKind, ref.abstract.seed, abstractPalette(ctx.profile), f.w, f.h), video: null };
+    return { buf: await renderAbstract(ref.abstract.kind as AbstractKind, ref.abstract.seed, abstractPalette(ctx.profile), f.w, f.h) };
   }
-  if (!ref.path) return { buf: null, video: null };
-  if (ref.source === "video") {
-    const mp4 = await loadStored(ref.path);
-    return { buf: mp4 ? await posterFrame(mp4).catch(() => null) : null, video: mp4 };
-  }
-  return { buf: await loadStored(ref.path), video: null };
+  if (!ref.path) return { buf: null };
+  return { buf: await loadStored(ref.path) };
 }
 
 /**
  * Resolve every slide's visual from its directive: brand photos (authorized only), user uploads,
- * stock photos/videos (Pexels, Pixabay), AI images (Cloudflare Workers AI) or procedural abstract
+ * stock photos (Pexels, Pixabay), AI images (Cloudflare Workers AI) or procedural abstract
  * backdrops. Recently used assets are avoided, generated images are vision-checked, and every
  * result is recorded as an AssetRef so it can be re-rendered or swapped without regenerating.
  */
@@ -181,7 +175,6 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
   const timeLeft = () => o.deadline - Date.now();
   const generatedForQa: { id: number; buf: Buffer; prompt: string }[] = [];
   const styleRef = o.uploads.filter((u) => u.role === "style" && u.analysis).map((u) => u.analysis!.styleNotes).join("; ") || null;
-  const sceneSec = (j: number) => direction.timeline?.[j]?.durationSec ?? 3.5;
   const avoid = (key: string) => exclude.has(key) || usedHere.has(key);
   const claim = (ref: AssetRef) => {
     usedHere.add(ref.key);
@@ -222,28 +215,23 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
     return { buf, ref: { key: `abstract:${kind}:${seed}`, source: "abstract", abstract: { kind, seed } } };
   };
 
-  const fromStock = async (kind: "photo" | "video", d: ImageDirective, j: number): Promise<{ buf: Buffer | null; video: Buffer | null; ref: AssetRef | null }> => {
+  const fromStock = async (d: ImageDirective, j: number): Promise<{ buf: Buffer | null; ref: AssetRef | null }> => {
     const query = stockQueryFor(d);
-    if (!stockEnabled() || !query) return { buf: null, video: null, ref: null };
-    const s = await searchStock({ kind, query, frame: kind === "video" ? { w: fmt.w, h: fmt.h } : frameBox, exclude: new Set([...exclude, ...usedHere]), seed: seedOf(`${direction.name}|${j}`), minDurationSec: sceneSec(j) });
-    if (!s) return { buf: null, video: null, ref: null };
+    if (!stockEnabled() || !query) return { buf: null, ref: null };
+    const s = await searchStock({ query, frame: frameBox, exclude: new Set([...exclude, ...usedHere]), seed: seedOf(`${direction.name}|${j}`) });
+    if (!s) return { buf: null, ref: null };
     // Keep a copy so the design can be re-rendered or edited later (stock links expire).
-    const path = await uploadFile(`${o.storePrefix}/assets/${kind}-s${j + 1}-${crypto.randomBytes(3).toString("hex")}.${kind === "video" ? "mp4" : "jpg"}`, s.data, kind === "video" ? "video/mp4" : "image/jpeg").catch(() => null);
+    const path = await uploadFile(`${o.storePrefix}/assets/stock-s${j + 1}-${crypto.randomBytes(3).toString("hex")}.jpg`, s.data, "image/jpeg").catch(() => null);
     credits.push(s.credit);
-    if (kind === "video") {
-      const poster = await posterFrame(s.data).catch(() => null);
-      if (!poster) return { buf: null, video: null, ref: null };
-      return { buf: poster, video: s.data, ref: claim({ key: s.key, source: "video", path, url: s.url, credit: s.credit }) };
-    }
-    return { buf: s.data, video: null, ref: claim({ key: s.key, source: "stock", path, url: s.url, credit: s.credit }) };
+    return { buf: s.data, ref: claim({ key: s.key, source: "stock", path, url: s.url, credit: s.credit }) };
   };
 
-  type Out = { buf: Buffer | null; video: Buffer | null; ref: AssetRef | null };
+  type Out = { buf: Buffer | null; ref: AssetRef | null };
 
   const resolveOne = async (d: ImageDirective, j: number): Promise<Out> => {
     if (d.source === "none") {
       stats.none++;
-      return { buf: null, video: null, ref: null };
+      return { buf: null, ref: null };
     }
 
     if (d.source === "upload") {
@@ -252,7 +240,7 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
       if (u && buf) {
         stats.upload++;
         const role = effectiveRole(u);
-        return { buf, video: null, ref: { key: `upload:${u.id}`, source: "upload", path: u.path, preserve: true, fit: role === "subject" ? "contain" : "cover", focus: u.analysis?.focus ?? null } };
+        return { buf, ref: { key: `upload:${u.id}`, source: "upload", path: u.path, preserve: true, fit: role === "subject" ? "contain" : "cover", focus: u.analysis?.focus ?? null } };
       }
       notes.push(`Slide ${j + 1}: your uploaded image couldn't be loaded; used another visual.`);
     }
@@ -265,7 +253,7 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
           stats.brand++;
           const q = await goodEnough(buf, frameBox);
           if (!q.ok) notes.push(`Slide ${j + 1}: the chosen website photo is ${q.why}; it may look soft at full size.`);
-          return { buf, video: null, ref: claim({ key: `brand:${chosen.path}`, source: "brand", path: chosen.path, preserve: true, fit: "cover" }) };
+          return { buf, ref: claim({ key: `brand:${chosen.path}`, source: "brand", path: chosen.path, preserve: true, fit: "cover" }) };
         }
       }
       // The chosen photo unless it was used recently, then any other fresh, large-enough photo.
@@ -282,26 +270,15 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
         if (q.ok) {
           stats.brand++;
           if (photo !== chosen) notes.push(`Slide ${j + 1}: used a different website photo (${chosen ? (exclude.has(`brand:${chosen.path}`) ? "the chosen one was used recently" : why || "the chosen one didn't fit") : "none chosen"}).`);
-          return { buf, video: null, ref: claim({ key: `brand:${photo.path}`, source: "brand", path: photo.path, preserve: true, fit: "cover" }) };
+          return { buf, ref: claim({ key: `brand:${photo.path}`, source: "brand", path: photo.path, preserve: true, fit: "cover" }) };
         }
         why ||= q.why;
       }
       notes.push(`Slide ${j + 1}: no fresh website photo fits this frame${why ? ` (${why})` : ""}; used another visual.`);
     }
 
-    if (d.source === "video") {
-      if (format === "reel") {
-        const v = await fromStock("video", d, j);
-        if (v.ref) {
-          stats.video++;
-          return v;
-        }
-      }
-      // No clip: a stock photo, then an animated abstract or generated backdrop.
-    }
-
-    if (d.source === "stock" || d.source === "video" || d.source === "brand" || d.source === "upload") {
-      const s = await fromStock("photo", d, j);
+    if (d.source === "stock" || d.source === "brand" || d.source === "upload") {
+      const s = await fromStock(d, j);
       if (s.buf && s.ref) {
         stats.stock++;
         return s;
@@ -311,7 +288,7 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
     if (d.source === "abstract") {
       const a = await abstractFor(d, j);
       stats.abstract++;
-      return { buf: a.buf, video: null, ref: claim(a.ref) };
+      return { buf: a.buf, ref: claim(a.ref) };
     }
 
     if (d.brief || d.prompt) {
@@ -322,14 +299,14 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
           stats.generated++;
           generatedForQa.push({ id: j, buf: g.buf, prompt: g.prompt });
         }
-        return { buf: g.buf, video: null, ref: g.ref ? claim(g.ref) : null };
+        return { buf: g.buf, ref: g.ref ? claim(g.ref) : null };
       }
     }
     // Last resort that never fails and costs nothing: a designed abstract backdrop.
     const a = await abstractFor({ ...d, abstract: null }, j);
     stats.abstract++;
     notes.push(`Slide ${j + 1}: imagery unavailable in time; used a designed backdrop.`);
-    return { buf: a.buf, video: null, ref: claim(a.ref) };
+    return { buf: a.buf, ref: claim(a.ref) };
   };
 
   function opts_photo(idx: number | null) {
@@ -341,10 +318,10 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
     direction.slideImages.map(async (d, j) => {
       if (o.only && !o.only.includes(j)) {
         const ref = prior[j] ?? null;
-        if (!ref) return { buf: null, video: null, ref: null };
+        if (!ref) return { buf: null, ref: null };
         const l = await loadAssetRef(ref, o);
         usedHere.add(ref.key);
-        return { buf: l.buf, video: l.video, ref };
+        return { buf: l.buf, ref };
       }
       return resolveOne(d, j);
     }),
@@ -359,7 +336,7 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
         if (!generatedForQa.some((g) => g.id === v.id) || timeLeft() < 30_000) return;
         const again = await generate(direction.slideImages[v.id], v.id, 1);
         if (again.buf) {
-          outs[v.id] = { buf: again.buf, video: null, ref: again.ref };
+          outs[v.id] = { buf: again.buf, ref: again.ref };
           stats.regenerated++;
           notes.push(`Slide ${v.id + 1}: image regenerated (${[v.hasText && "text in image", v.lowQuality && "quality", v.offTopic && "off-topic"].filter(Boolean).join(", ")}).`);
         }
@@ -373,7 +350,7 @@ export async function resolveAssets(o: AssetContext): Promise<ResolvedAssets> {
   });
 
   return {
-    images: outs.map((x) => toImages(direction, x.buf, x.ref, x.video)),
+    images: outs.map((x) => toImages(direction, x.buf, x.ref)),
     refs: outs.map((x) => x.ref),
     stats,
     notes,

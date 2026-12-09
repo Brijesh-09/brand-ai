@@ -37,13 +37,9 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/concepts/
   }
   const n = Math.max(1, Math.min(slides.length, Number(params.get("slide") ?? 1) || 1));
   const file = slides[n - 1];
-  // Reels: the MP4, or its cover frame with ?cover=1.
-  const wantsCover = params.get("cover") === "1" && file.posterPath;
-  const isVideo = file.kind === "video" && !wantsCover;
-  const data = await downloadFile(wantsCover ? file.posterPath! : file.path);
-  const ext = isVideo ? "mp4" : "png";
-  const name = slides.length > 1 ? `${base}-slide-${n}.${ext}` : wantsCover ? `${base}-cover.png` : `${base}.${ext}`;
+  const data = await downloadFile(file.path);
+  const name = slides.length > 1 ? `${base}-slide-${n}.png` : `${base}.png`;
   return new Response(new Uint8Array(data), {
-    headers: { "content-type": isVideo ? "video/mp4" : "image/png", "content-disposition": `attachment; filename="${name}"`, "cache-control": "private, no-store" },
+    headers: { "content-type": "image/png", "content-disposition": `attachment; filename="${name}"`, "cache-control": "private, no-store" },
   });
 });

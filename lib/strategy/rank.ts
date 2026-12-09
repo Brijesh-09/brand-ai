@@ -72,7 +72,7 @@ export function scoreIdea(
 
 /**
  * Pick the best `n` ideas with variety: no near-duplicates, at most two per pattern category,
- * and (when available) at least one reel, one carousel and one single post.
+ * and (when available) at least one carousel and one single post.
  */
 export function pickRanked(ideas: ContentIdea[], n: number, opts: { requireFormats?: ContentFormat[] } = {}): ContentIdea[] {
   const sorted = [...ideas].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));

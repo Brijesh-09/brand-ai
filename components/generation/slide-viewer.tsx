@@ -35,23 +35,7 @@ export function SlideViewer({ slides, alt, index, onIndex, vertical = false }: {
       <div className={cn("group relative mx-auto w-full overflow-hidden rounded-[1.75rem] bg-muted shadow-[0_30px_80px_-30px_rgba(20,10,50,0.45)] ring-1 ring-black/5", frame)}>
         {!loaded[slide?.path] ? <div className="shimmer absolute inset-0" /> : null}
         <AnimatePresence initial={false} custom={dir} mode="popLayout">
-          {slide?.kind === "video" && slide.url ? (
-            <motion.video
-              key={slide.path}
-              src={slide.url}
-              poster={slide.posterUrl}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              autoPlay
-              muted
-              loop
-              playsInline
-              controls
-              onLoadedData={() => setLoaded((l) => ({ ...l, [slide.path]: true }))}
-              className="absolute inset-0 size-full object-cover"
-            />
-          ) : slide?.url ? (
+          {slide?.url ? (
             <motion.img
               key={slide.path}
               src={slide.url}

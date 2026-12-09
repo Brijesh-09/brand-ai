@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const FORMATS_TUPLE = ["single", "carousel", "story", "reel"] as const;
+const FORMATS_TUPLE = ["single", "carousel", "story"] as const;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex color like #1A2B3C");
 
@@ -111,19 +111,16 @@ export type JobStatus = "queued" | "running" | "succeeded" | "failed";
 
 export type ConceptStatus = "queued" | "directing" | "imaging" | "rendering" | "succeeded" | "failed";
 
-export const FORMATS = ["single", "carousel", "story", "reel"] as const;
+export const FORMATS = ["single", "carousel", "story"] as const;
 export type ContentFormat = (typeof FORMATS)[number];
 
-/** A rendered asset. Reels are videos with a PNG cover frame. */
+/** A rendered PNG slide. */
 export type SlideFile = {
   path: string;
   width: number;
   height: number;
   url?: string;
-  kind?: "image" | "video";
-  durationSec?: number;
-  posterPath?: string;
-  posterUrl?: string;
+  kind?: "image";
 };
 
 export type ValidationReport = {
@@ -137,7 +134,7 @@ export type ValidationReport = {
   /** Design engine checks (absent on content made before the design engine). */
   layout?: { pass: boolean; issues: string[]; corrected: string[] };
   safeZones?: boolean;
-  assets?: { brand: number; stock: number; generated: number; reused: number; none: number; regenerated: number; missing?: number; upload?: number; video?: number; abstract?: number };
+  assets?: { brand: number; stock: number; generated: number; reused: number; none: number; regenerated: number; missing?: number; upload?: number; abstract?: number };
   claims?: { checked: boolean; fixed: string[] };
   repetition?: { pass: boolean; note: string | null };
   theme?: { id: string; name: string; composition: string };
@@ -160,7 +157,7 @@ export type ConceptView = {
   version: number;
   /** Visuals can be swapped without regenerating (design-engine concepts). */
   editable?: boolean;
-  /** Slides/scenes in the design (a reel's scenes live inside one video). */
+  /** Slides in the design. */
   sceneCount?: number | null;
 };
 

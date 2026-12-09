@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isRegion, REGIONS, type RegionCode } from "@/lib/trends/calendar";
 import { computeTrendPicks, picksFresh, upcomingForBrand, type TrendPicks } from "@/lib/trends/personalize";
 import { reserveUsage } from "@/lib/usage";
-import { currentBrandRow } from "@/lib/views";
+import { currentBrandRow, withSupportedFormat } from "@/lib/views";
 
 export const maxDuration = 120;
 
@@ -50,7 +50,7 @@ async function build(viewer: Viewer, row: BrandRow, opts: { region?: RegionCode;
   return {
     region,
     regions: REGIONS,
-    picks: picks?.picks ?? [],
+    picks: (picks?.picks ?? []).map((p) => ({ ...p, idea: withSupportedFormat(p.idea) })),
     generatedAt: picks?.generatedAt ?? null,
     liveConsidered: picks?.liveConsidered ?? 0,
     liveSources: config.trends.sources,

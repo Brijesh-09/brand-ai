@@ -2,7 +2,7 @@
  * Dev tool: run the app's real background jobs (scan + generation) for the most recent signed-in
  * brand, then print the design decisions and QA, and save outputs locally.
  *
- *   npm run dev:generate -- --format reel [--scan https://site.com] [--photos] [--out /tmp/x]
+ *   npm run dev:generate -- --format story [--scan https://site.com] [--photos] [--out /tmp/x]
  *   npm run dev:generate -- --show <generationId> [--out /tmp/x]
  *   npm run dev:generate -- --format single --trend [index]   (use a personalised trend pick)
  */
@@ -20,7 +20,7 @@ const arg = (k: string) => {
 };
 
 (async () => {
-  const format = (arg("format") ?? "single") as "single" | "carousel" | "story" | "reel";
+  const format = (arg("format") ?? "single") as "single" | "carousel" | "story";
   const out = arg("out") ?? ".";
   fs.mkdirSync(out, { recursive: true });
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
@@ -76,10 +76,9 @@ const arg = (k: string) => {
       if (v.warnings.length) console.log(`   warnings: ${v.warnings.join(" | ")}`);
     }
     for (const [i, f] of ((c.slides as SlideFile[]) ?? []).entries()) {
-      const p = f.posterPath && f.kind === "video" ? [f.path, f.posterPath] : [f.path];
-      for (const sp of p) {
-        const { data } = await db.storage.from("creatives").download(sp);
-        if (data) fs.writeFileSync(path.join(out, `${format}-c${c.position + 1}-${i + 1}${sp.endsWith(".mp4") ? ".mp4" : sp.includes("cover") ? "-cover.png" : ".png"}`), Buffer.from(await data.arrayBuffer()));
+      {
+        const { data } = await db.storage.from("creatives").download(f.path);
+        if (data) fs.writeFileSync(path.join(out, `${format}-c${c.position + 1}-${i + 1}.png`), Buffer.from(await data.arrayBuffer()));
       }
     }
   }

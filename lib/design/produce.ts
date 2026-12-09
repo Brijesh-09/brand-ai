@@ -1,8 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import type { BrandProfile, ContentFormat, SlideFile, ValidationReport } from "@/lib/schemas";
-import { uploadFile, uploadPng } from "@/lib/storage";
-import { videoProvider } from "@/lib/video";
+import { uploadPng } from "@/lib/storage";
 import { resolveAssets, type ResolvedAssets } from "./assets";
 import { COMPOSITION_LABELS, type BrandPhoto, type RecentDesign } from "./director";
 import type { UploadAsset } from "@/lib/uploads/types";
@@ -41,7 +40,7 @@ export function startAssets(o: Pick<ProduceInput, "direction" | "format" | "prof
 
 /**
  * Produce one concept with the design engine: visual assets → deterministic render → QA with
- * targeted fixes (copy refit, composition swap, surface swap) → video for reels → upload.
+ * targeted fixes (copy refit, composition swap, surface swap) → upload.
  */
 export async function produceDesign(o: ProduceInput): Promise<{ files: SlideFile[]; validation: ValidationReport; direction: DesignDirection }> {
   let direction = o.direction;
@@ -116,21 +115,8 @@ export async function produceDesign(o: ProduceInput): Promise<{ files: SlideFile
     if (meta.width !== fmt.w || meta.height !== fmt.h) dimensions = false;
   }
 
-  // 5. Upload (reels: animate the layers along the scene timeline).
-  let files: SlideFile[];
-  if (o.format === "reel") {
-    const video = await videoProvider().renderReel(
-      results.map((r) => r.layers!),
-      { timeline: direction.timeline ?? undefined, fadeSec: theme.animation.transitionSec },
-    );
-    const [mp4Path, posterPath] = await Promise.all([
-      uploadFile(`${o.storePrefix}/v${o.version}-reel.mp4`, video.mp4, "video/mp4"),
-      uploadPng(`${o.storePrefix}/v${o.version}-cover.png`, results[0].png),
-    ]);
-    files = [{ path: mp4Path, kind: "video", width: fmt.w, height: fmt.h, durationSec: video.durationSec, posterPath }];
-  } else {
-    files = await Promise.all(results.map(async (r) => ({ path: await uploadPng(`${o.storePrefix}/v${o.version}-${r.index + 1}.png`, r.png), kind: "image" as const, width: fmt.w, height: fmt.h })));
-  }
+  // 5. Upload.
+  const files: SlideFile[] = await Promise.all(results.map(async (r) => ({ path: await uploadPng(`${o.storePrefix}/v${o.version}-${r.index + 1}.png`, r.png), kind: "image" as const, width: fmt.w, height: fmt.h })));
 
   // 6. Report.
   const truncatedLeft = results.flatMap((r) => r.report.truncated.map((t) => `Slide ${r.index + 1}: ${t} shortened to fit`));

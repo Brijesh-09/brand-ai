@@ -1,5 +1,5 @@
 import { handle, json } from "@/lib/http";
-import type { SlideFile } from "@/lib/schemas";
+import { FORMATS, type SlideFile } from "@/lib/schemas";
 import { peekViewer } from "@/lib/security/identity";
 import { signedUrls } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -15,11 +15,12 @@ export const GET = handle(async (req: Request) => {
     .from("generations")
     .select("id, format, topic, status, created_at, concepts(id, position, status, slides, direction)")
     .eq(col, val)
+    // Reels aren't offered in this version; older reel generations stay hidden.
+    .in("format", [...FORMATS])
     .order("created_at", { ascending: false })
     .limit(limit);
   const rows = data ?? [];
-  // Reels use their PNG cover frame as the thumbnail.
-  const coverOf = (s?: SlideFile) => (s ? (s.posterPath ?? s.path) : undefined);
+  const coverOf = (s?: SlideFile) => s?.path;
   const covers = rows.flatMap((g) => (g.concepts as { slides: SlideFile[] }[]).map((c) => coverOf(c.slides?.[0])).filter(Boolean) as string[]);
   const urls = await signedUrls(covers).catch(() => ({}) as Record<string, string>);
   return json({

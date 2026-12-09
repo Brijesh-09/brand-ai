@@ -1,11 +1,11 @@
-import type { AnimationConfig, ImageSlot, TextSlot, Theme } from "./types";
+import type { ImageSlot, TextSlot, Theme } from "./types";
 
 /**
  * Lumora's original design themes. Brand colors, fonts and logos are always injected at render
  * time; themes define personality, hierarchy, spacing, composition choices and motion.
  */
 
-const ALL = ["single", "carousel", "story", "reel"] as const;
+const ALL = ["single", "carousel", "story"] as const;
 
 const text = (over: Partial<Record<TextSlot["key"], Partial<TextSlot>>> = {}): TextSlot[] => {
   const base: TextSlot[] = [
@@ -20,16 +20,6 @@ const text = (over: Partial<Record<TextSlot["key"], Partial<TextSlot>>> = {}): T
 
 const images = (hero: string, extra: ImageSlot[] = []): ImageSlot[] => [{ key: "hero", instructions: hero }, ...extra];
 
-const anim = (a: Partial<AnimationConfig>): AnimationConfig => ({
-  sceneSec: 3.2,
-  lastSceneSec: 3.8,
-  transition: "fade",
-  transitionSec: 0.5,
-  textIn: "rise",
-  imageMotions: ["push-in", "pull-out"],
-  ...a,
-});
-
 export const THEMES: Theme[] = [
   {
     id: "atelier",
@@ -40,7 +30,7 @@ export const THEMES: Theme[] = [
     traits: ["elegant", "sophisticated", "luxurious", "refined", "timeless", "premium", "understated", "calm", "meticulous"],
     objectives: ["trust", "sales"],
     formats: [...ALL],
-    compositions: { single: ["frame", "fullbleed", "split"], carousel: ["frame", "split", "editorial"], story: ["fullbleed", "frame"], reel: ["fullbleed", "frame"] },
+    compositions: { single: ["frame", "fullbleed", "split"], carousel: ["frame", "split", "editorial"], story: ["fullbleed", "frame"] },
     imagery: "photo",
     style: {
       surfaces: ["paper", "dark", "light"],
@@ -62,7 +52,6 @@ export const THEMES: Theme[] = [
     images: images("Editorial architectural or product photography in natural light, calm composition, rich textures, generous negative space, muted grading.", [
       { key: "detail", instructions: "Close-up material or craftsmanship detail from the same scene." },
     ]),
-    animation: anim({ sceneSec: 3.6, lastSceneSec: 4.2, transition: "dissolve", transitionSec: 0.8, textIn: "fade", imageMotions: ["push-in", "pan-right", "pull-out"] }),
     direction: "Let photography carry the emotion. Fewer words, more air. Prefer a single striking image over busy layouts.",
   },
   {
@@ -74,7 +63,7 @@ export const THEMES: Theme[] = [
     traits: ["minimal", "calm", "clean", "simple", "thoughtful", "modern", "natural"],
     objectives: ["trust", "engagement"],
     formats: [...ALL],
-    compositions: { single: ["frame", "typeonly", "editorial"], carousel: ["typeonly", "frame", "editorial"], story: ["frame", "typeonly"], reel: ["frame", "typeonly"] },
+    compositions: { single: ["frame", "typeonly", "editorial"], carousel: ["typeonly", "frame", "editorial"], story: ["frame", "typeonly"] },
     imagery: "balanced",
     style: {
       surfaces: ["paper", "light"],
@@ -91,7 +80,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { maxChars: 48, instructions: "One clear idea in plain words. Understatement over hype." }, body: { maxChars: 110 } }),
     images: images("Minimal still life or space with one subject, soft daylight, lots of empty background, neutral tones."),
-    animation: anim({ sceneSec: 3.4, transition: "fade", transitionSec: 0.7, textIn: "fade", imageMotions: ["still", "push-in"] }),
     direction: "Remove until only the essential remains. Short copy, one image at most.",
   },
   {
@@ -103,7 +91,7 @@ export const THEMES: Theme[] = [
     traits: ["authoritative", "expert", "intelligent", "curious", "editorial", "professional", "witty"],
     objectives: ["trust", "engagement", "reach"],
     formats: [...ALL],
-    compositions: { single: ["editorial", "split", "stack"], carousel: ["editorial", "stack", "split"], story: ["editorial", "split"], reel: ["split", "fullbleed"] },
+    compositions: { single: ["editorial", "split", "stack"], carousel: ["editorial", "stack", "split"], story: ["editorial", "split"] },
     imagery: "balanced",
     style: {
       surfaces: ["paper", "light", "brand"],
@@ -120,7 +108,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { instructions: "A sharp editorial headline: a claim, a question or a counter-intuitive take." } }),
     images: images("Documentary editorial photo that illustrates the story, natural light, authentic moment."),
-    animation: anim({ transition: "slideleft", transitionSec: 0.45, textIn: "slide-left", imageMotions: ["pan-left", "push-in"] }),
     direction: "Write like a good magazine: a strong angle, a clear argument, no fluff.",
   },
   {
@@ -132,7 +119,7 @@ export const THEMES: Theme[] = [
     traits: ["bold", "energetic", "confident", "playful", "loud", "rebellious", "youthful", "direct"],
     objectives: ["reach", "engagement"],
     formats: [...ALL],
-    compositions: { single: ["poster", "typeonly"], carousel: ["poster", "typeonly", "stack"], story: ["poster", "typeonly"], reel: ["typeonly", "poster"] },
+    compositions: { single: ["poster", "typeonly"], carousel: ["poster", "typeonly", "stack"], story: ["poster", "typeonly"] },
     imagery: "type",
     style: {
       surfaces: ["brand", "dark"],
@@ -149,7 +136,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { maxChars: 40, instructions: "Short, punchy, 3-6 words. A statement that stops the scroll." }, body: { maxChars: 100 } }),
     images: images("Bold high-contrast subject with strong shapes and saturated color, works small inside a circle.", []),
-    animation: anim({ sceneSec: 2.6, lastSceneSec: 3.2, transition: "wipeleft", transitionSec: 0.35, textIn: "drop", imageMotions: ["push-in", "pan-up"] }),
     direction: "Typography is the hero. Few words, big impact. Use imagery only when it adds energy.",
   },
   {
@@ -161,7 +147,7 @@ export const THEMES: Theme[] = [
     traits: ["warm", "crafted", "premium", "playful", "clean", "friendly", "natural"],
     objectives: ["sales", "engagement"],
     formats: [...ALL],
-    compositions: { single: ["card", "duo", "split"], carousel: ["card", "duo", "split"], story: ["card", "duo"], reel: ["split", "fullbleed"] },
+    compositions: { single: ["card", "duo", "split"], carousel: ["card", "duo", "split"], story: ["card", "duo"] },
     imagery: "photo",
     style: {
       surfaces: ["light", "brand"],
@@ -180,7 +166,6 @@ export const THEMES: Theme[] = [
     images: images("Studio product photography: the product on a clean surface, soft shadows, background tones that complement the brand palette.", [
       { key: "detail", instructions: "Macro detail of the product's texture, material or finish." },
     ]),
-    animation: anim({ transition: "smoothleft", transitionSec: 0.5, textIn: "rise", imageMotions: ["push-in", "pan-left", "pull-out"] }),
     direction: "Make the product desirable: show it beautifully, name the benefit, add one concrete detail.",
   },
   {
@@ -192,7 +177,7 @@ export const THEMES: Theme[] = [
     traits: ["modern", "precise", "focused", "innovative", "smart", "efficient", "opinionated", "technical"],
     objectives: ["trust", "reach", "sales"],
     formats: [...ALL],
-    compositions: { single: ["sidebar", "typeonly", "card"], carousel: ["stack", "sidebar", "typeonly"], story: ["typeonly", "sidebar"], reel: ["typeonly", "split"] },
+    compositions: { single: ["sidebar", "typeonly", "card"], carousel: ["stack", "sidebar", "typeonly"], story: ["typeonly", "sidebar"] },
     imagery: "type",
     style: {
       surfaces: ["dark", "light", "brand"],
@@ -209,7 +194,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { maxChars: 56, instructions: "Clear, specific product or workflow insight. No buzzwords." } }),
     images: images("Abstract, clean 3D or light-and-glass shapes in brand-harmonious colors; never screens, interfaces or text.", []),
-    animation: anim({ sceneSec: 3, transition: "slideup", transitionSec: 0.4, textIn: "rise", imageMotions: ["still", "push-in"] }),
     direction: "Lead with a concrete insight about the problem the product solves. Precise language, structured information.",
   },
   {
@@ -221,7 +205,7 @@ export const THEMES: Theme[] = [
     traits: ["helpful", "clear", "friendly", "expert", "caring", "practical"],
     objectives: ["engagement", "trust"],
     formats: [...ALL],
-    compositions: { single: ["stack", "editorial", "card"], carousel: ["stack", "typeonly", "editorial"], story: ["stack", "typeonly"], reel: ["typeonly", "split"] },
+    compositions: { single: ["stack", "editorial", "card"], carousel: ["stack", "typeonly", "editorial"], story: ["stack", "typeonly"] },
     imagery: "balanced",
     style: {
       surfaces: ["light", "paper", "brand"],
@@ -241,7 +225,6 @@ export const THEMES: Theme[] = [
       bullets: { maxChars: 42, instructions: "3-4 concrete, actionable steps or checks." },
     }),
     images: images("Clear, friendly photo or simple illustration that shows the topic in practice.", []),
-    animation: anim({ transition: "slideleft", textIn: "slide-left", imageMotions: ["still", "push-in"] }),
     direction: "Teach one useful thing well. Structure beats prose; make it worth saving.",
   },
   {
@@ -253,7 +236,7 @@ export const THEMES: Theme[] = [
     traits: ["vibrant", "energetic", "fun", "warm", "friendly", "bold", "celebratory"],
     objectives: ["sales", "reach"],
     formats: [...ALL],
-    compositions: { single: ["split", "poster", "fullbleed"], carousel: ["split", "poster", "card"], story: ["poster", "fullbleed"], reel: ["fullbleed", "poster"] },
+    compositions: { single: ["split", "poster", "fullbleed"], carousel: ["split", "poster", "card"], story: ["poster", "fullbleed"] },
     imagery: "photo",
     style: {
       surfaces: ["brand", "light"],
@@ -270,7 +253,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { maxChars: 50, instructions: "Announce what's new or special with energy. Never invent discounts or dates." }, kicker: { maxChars: 16, instructions: "Short tag such as 'New', 'Just in', 'This week'." } }),
     images: images("Vibrant, appetizing or exciting hero shot of the product or moment, saturated and well lit."),
-    animation: anim({ sceneSec: 2.8, transition: "circleopen", transitionSec: 0.45, textIn: "drop", imageMotions: ["push-in", "pan-left"] }),
     direction: "Create excitement about something real (a product, season, event) without hard-sell language.",
   },
   {
@@ -282,7 +264,7 @@ export const THEMES: Theme[] = [
     traits: ["warm", "friendly", "authentic", "caring", "relaxed", "inviting", "natural", "joyful"],
     objectives: ["engagement", "reach", "trust"],
     formats: [...ALL],
-    compositions: { single: ["fullbleed", "frame", "card"], carousel: ["fullbleed", "card", "frame"], story: ["fullbleed", "card"], reel: ["fullbleed", "frame"] },
+    compositions: { single: ["fullbleed", "frame", "card"], carousel: ["fullbleed", "card", "frame"], story: ["fullbleed", "card"] },
     imagery: "photo",
     style: {
       surfaces: ["light", "paper", "dark"],
@@ -299,7 +281,6 @@ export const THEMES: Theme[] = [
     },
     text: text({ headline: { instructions: "Speak to a feeling or everyday moment the audience recognises." } }),
     images: images("Candid lifestyle photography of people enjoying the moment in a real setting, warm natural light, authentic and unposed."),
-    animation: anim({ transition: "fade", transitionSec: 0.6, textIn: "rise", imageMotions: ["pan-right", "push-in", "pan-left"] }),
     direction: "Show life with the brand in it. Human, warm and specific.",
   },
   {
@@ -311,7 +292,7 @@ export const THEMES: Theme[] = [
     traits: ["creative", "playful", "bold", "expressive", "artistic", "quirky", "innovative", "youthful"],
     objectives: ["reach", "engagement"],
     formats: [...ALL],
-    compositions: { single: ["duo", "sidebar", "poster"], carousel: ["duo", "sidebar", "poster"], story: ["duo", "sidebar"], reel: ["split", "fullbleed"] },
+    compositions: { single: ["duo", "sidebar", "poster"], carousel: ["duo", "sidebar", "poster"], story: ["duo", "sidebar"] },
     imagery: "photo",
     style: {
       surfaces: ["brand", "dark", "light"],
@@ -330,7 +311,6 @@ export const THEMES: Theme[] = [
     images: images("Art-directed, graphic photograph with a strong concept, bold color and interesting angle.", [
       { key: "detail", instructions: "A contrasting second frame: a detail, texture or alternate angle." },
     ]),
-    animation: anim({ sceneSec: 2.8, transition: "slideup", transitionSec: 0.4, textIn: "slide-left", imageMotions: ["pan-up", "pan-left", "push-in"] }),
     direction: "Be art-directed and surprising while staying on-brand.",
   },
 ];

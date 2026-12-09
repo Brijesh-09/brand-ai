@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarDays, Clapperboard, Lightbulb, Loader2, Lock, Newspaper, RefreshCw, Smartphone, Sparkles, Square, TrendingUp, Wand2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Lightbulb, Loader2, Lock, Newspaper, RefreshCw, Smartphone, Sparkles, Square, TrendingUp, Wand2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,7 +24,6 @@ const KIND: Record<TrendCardView["kind"], { label: string; icon: typeof Trending
 const FORMATS: { id: ContentFormat; label: string; icon: typeof Square }[] = [
   { id: "single", label: "Post", icon: Square },
   { id: "story", label: "Story", icon: Smartphone },
-  { id: "reel", label: "Reel", icon: Clapperboard },
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);

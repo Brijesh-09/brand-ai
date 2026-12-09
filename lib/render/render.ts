@@ -4,7 +4,7 @@ import sharp from "sharp";
 import type { BrandProfile, ConceptDirection, ValidationReport } from "@/lib/schemas";
 import { contrast, hexToRgb, luminance, rgbToHex } from "./color";
 import { resolveFont } from "./fonts";
-import { buildTheme, H, imageBox, renderLayout, W, type Fonts, type RenderLayer, type SlideInput } from "./templates";
+import { buildTheme, H, imageBox, renderLayout, W, type Fonts, type SlideInput } from "./templates";
 
 const dataUrl = (buf: Buffer, mime: string) => `data:${mime};base64,${buf.toString("base64")}`;
 
@@ -58,14 +58,13 @@ async function scrimFor(cropped: Buffer, deep: string, h: number): Promise<{ alp
   return { alpha: 0.95, contrast: contrast("#FFFFFF", blended) };
 }
 
-export type RenderFormat = "single" | "carousel" | "story" | "reel";
+export type RenderFormat = "single" | "carousel" | "story";
 
-/** Canvas + Instagram safe zones per format (stories/reels overlay UI at the top and bottom). */
+/** Canvas + Instagram safe zones per format (stories overlay UI at the top and bottom). */
 export const FORMAT_SPEC: Record<RenderFormat, { h: number; chrome: SlideInput["chrome"]; safe: { top: number; bottom: number } }> = {
   single: { h: H, chrome: "post", safe: { top: 0, bottom: 0 } },
   carousel: { h: H, chrome: "carousel", safe: { top: 0, bottom: 0 } },
   story: { h: 1920, chrome: "vertical", safe: { top: 200, bottom: 250 } },
-  reel: { h: 1920, chrome: "vertical", safe: { top: 200, bottom: 380 } },
 };
 
 export type RenderInput = {
@@ -80,9 +79,8 @@ export type RenderInput = {
   imageWarnings?: string[];
 };
 
-export type SceneLayers = { background: Buffer; text: Buffer };
 
-export async function renderConcept(input: RenderInput): Promise<{ slides: Buffer[]; layers: SceneLayers[]; validation: ValidationReport }> {
+export async function renderConcept(input: RenderInput): Promise<{ slides: Buffer[]; validation: ValidationReport }> {
   const { profile, direction } = input;
   const format = input.format ?? (direction.slides.length > 1 ? "carousel" : "single");
   const spec = FORMAT_SPEC[format];
@@ -111,7 +109,6 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
   ];
 
   const slides: Buffer[] = [];
-  const layers: SceneLayers[] = [];
   let imgIdx = 0;
   for (let i = 0; i < direction.slides.length; i++) {
     const copy = direction.slides[i];
@@ -164,12 +161,6 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
       return sharp(Buffer.from(svg), { density: 72 }).png({ compressionLevel: 8 }).toBuffer();
     };
     const png = await toPng(el);
-    // Reels animate the copy over a moving background, so render the two layers separately too.
-    if (format === "reel") {
-      const layer = (l: RenderLayer) => toPng(renderLayout({ ...slide, layer: l }).el);
-      const [background, text] = await Promise.all([layer("background"), layer("text")]);
-      layers.push({ background, text });
-    }
     const meta = await sharp(png).metadata();
     if (meta.width !== W || meta.height !== h) {
       dimensions = false;
@@ -191,7 +182,6 @@ export async function renderConcept(input: RenderInput): Promise<{ slides: Buffe
 
   return {
     slides,
-    layers,
     validation: {
       dimensions,
       contrast: { min: Number(minContrast.toFixed(2)), pass: contrastPass },

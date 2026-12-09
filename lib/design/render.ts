@@ -17,7 +17,6 @@ export const FORMATS: Record<ContentFormat, FormatSpec> = {
   single: { w: W, h: 1350, safe: { top: 0, bottom: 0 }, chrome: "post" },
   carousel: { w: W, h: 1350, safe: { top: 0, bottom: 0 }, chrome: "carousel" },
   story: { w: W, h: 1920, safe: { top: 200, bottom: 250 }, chrome: "vertical" },
-  reel: { w: W, h: 1920, safe: { top: 200, bottom: 380 }, chrome: "vertical" },
 };
 
 export type SlideImages = Partial<Record<ImageSlotKey, Buffer | null>> & {
@@ -25,18 +24,10 @@ export type SlideImages = Partial<Record<ImageSlotKey, Buffer | null>> & {
   preserve?: boolean;
   fit?: "cover" | "contain";
   focus?: { x: number; y: number } | null;
-  /** Stock video clip for this reel scene (the hero image is its poster frame). */
-  video?: Buffer | null;
 };
-/**
- * Reel scene layers. Video scenes also carry the clip, the box it fills, and an RGBA overlay
- * (everything in the background layer except the photo, matted out) that sits on top of it.
- */
-export type SceneLayers = { background: Buffer; text: Buffer; video?: { mp4: Buffer; box: { x: number; y: number; w: number; h: number }; overlay: Buffer } | null };
 export type SlideResult = {
   index: number;
   png: Buffer;
-  layers: SceneLayers | null;
   report: SlideReport;
   boxes: Box[];
   composition: string;
@@ -113,29 +104,6 @@ async function cropTo(buf: Buffer, w: number, h: number, t: ImageTreatment, bran
   return applyVisualStyle(treated, o.style, w, h);
 }
 
-const solid = (hex: string) => sharp({ create: { width: 8, height: 8, channels: 3, background: hex } }).png().toBuffer();
-
-/**
- * Matte the photo out of a background layer: render it once over black and once over white;
- * where they differ the photo shows through, and the difference gives the overlay's alpha.
- */
-async function matteOverlay(overBlack: Buffer, overWhite: Buffer) {
-  const [a, b] = await Promise.all([sharp(overBlack).removeAlpha().raw().toBuffer({ resolveWithObject: true }), sharp(overWhite).removeAlpha().raw().toBuffer({ resolveWithObject: true })]);
-  const { width, height } = a.info;
-  const out = Buffer.alloc(width * height * 4);
-  for (let i = 0, k = 0; i < a.data.length; i += 3, k += 4) {
-    const diff = (b.data[i] - a.data[i] + b.data[i + 1] - a.data[i + 1] + b.data[i + 2] - a.data[i + 2]) / 3;
-    const alpha = Math.min(1, Math.max(0, 1 - diff / 255));
-    out[k + 3] = Math.round(alpha * 255);
-    if (alpha > 0.003) {
-      out[k] = Math.min(255, Math.round(a.data[i] / alpha));
-      out[k + 1] = Math.min(255, Math.round(a.data[i + 1] / alpha));
-      out[k + 2] = Math.min(255, Math.round(a.data[i + 2] / alpha));
-    }
-  }
-  return sharp(out, { raw: { width, height, channels: 4 } }).png().toBuffer();
-}
-
 /** A tighter detail crop of the hero, used when a layout wants a second frame (no extra image call). */
 async function detailCrop(buf: Buffer) {
   const meta = await sharp(buf).metadata();
@@ -206,7 +174,6 @@ export async function renderDesign(input: RenderDesignInput): Promise<SlideResul
     const imageNotes: string[] = [];
 
     const imgs: SlideCtx["images"] = {};
-    let heroBox: { x: number; y: number; w: number; h: number } | null = null;
     let scrimAlpha = 0.75;
     let minContrast = 21;
     for (const key of Object.keys(boxes) as ImageSlotKey[]) {
@@ -216,7 +183,6 @@ export async function renderDesign(input: RenderDesignInput): Promise<SlideResul
       if (!raw && key === "detail" && src.hero) raw = await detailCrop(src.hero);
       if (!raw && key === "hero") raw = src.accent ?? null;
       if (!raw) continue;
-      if (key === "hero" || (key === "accent" && !src.hero)) heroBox = box;
       const meta = await sharp(raw).metadata();
       const upscale = Math.max(box.w / (meta.width ?? box.w), box.h / (meta.height ?? box.h));
       if (upscale > 1.8) imageNotes.push(`Slide ${i + 1}: ${key} image is low resolution for its frame (${Math.round(upscale * 100)}% upscale).`);
@@ -235,21 +201,7 @@ export async function renderDesign(input: RenderDesignInput): Promise<SlideResul
       if (pr.fg.startsWith("#") && pr.bg.startsWith("#") && !(comp.textOverImage && imgs.hero && pr.label !== "label")) minContrast = Math.min(minContrast, contrast(pr.fg, pr.bg));
     }
     const png = await toPng(composed.el);
-    let layers: SceneLayers | null = null;
-    if (input.format === "reel") {
-      const [background, text] = await Promise.all([toPng(comp.render({ ...ctx, layer: "background" }).el), toPng(comp.render({ ...ctx, layer: "text" }).el)]);
-      layers = { background, text, video: null };
-      if (src.video && heroBox) {
-        const slot = (Object.keys(imgs) as ImageSlotKey[]).find((k) => k === "hero" || k === "accent")!;
-        const [black, white] = await Promise.all([solid("#000000"), solid("#FFFFFF")]);
-        const [overBlack, overWhite] = await Promise.all([
-          toPng(comp.render({ ...ctx, layer: "background", images: { ...imgs, [slot]: dataUrl(black, "image/png") } }).el),
-          toPng(comp.render({ ...ctx, layer: "background", images: { ...imgs, [slot]: dataUrl(white, "image/png") } }).el),
-        ]);
-        layers.video = { mp4: src.video, box: heroBox, overlay: await matteOverlay(overBlack, overWhite) };
-      }
-    }
-    out.push({ index: i, png, layers, report: composed.report, boxes: composed.boxes, composition: comp.id, minContrast, imageNotes });
+    out.push({ index: i, png, report: composed.report, boxes: composed.boxes, composition: comp.id, minContrast, imageNotes });
   }
   return out;
 }

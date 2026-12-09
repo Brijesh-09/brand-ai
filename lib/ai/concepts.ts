@@ -37,12 +37,6 @@ function formatRules(format: ContentFormat, imagesPerConcept: number) {
     return `Format: Instagram STORY (vertical 9:16, 1080x1920), seen full-screen for about 5 seconds between friends' stories. Each concept has exactly 1 slide with role "cover" and useImage true. imagePrompts has exactly 1 VERTICAL (portrait) prompt.
 Stories are more personal and immediate than feed posts: a single bold thought, a quick tip, a behind-the-scenes moment, a this-or-that, or a question that invites a reply. Headline max 8 words; body max 16 words or null. Copy must be readable in 2 seconds.`;
   }
-  if (format === "reel") {
-    const n = config.limits.reelScenes;
-    return `Format: Instagram REEL (vertical 9:16 video, about ${n * 3} seconds). Each concept has exactly ${n} slides, each slide is one SCENE of about 3 seconds, every scene has useImage true, and imagePrompts has exactly ${n} VERTICAL prompts (one per scene, in order) that feel like consecutive shots of one short film: consistent subject, light and color grade, with varied framing (wide, detail, close-up) and a sense of motion.
-Scene 1 (role "cover") is the hook and must stop the scroll within the first second: max 6 words, body null. Middle scenes (role "point") each carry one beat of the story in max 8 words, optional body max 12 words. The last scene (role "cta") lands the payoff or takeaway in max 8 words, no sales pitch, no button text.
-On-screen text appears over moving footage, so keep it short and punchy. No bullets or stats in reels.`;
-  }
   if (format === "single") {
     return `Format: single Instagram post (1080x1350). Each concept has exactly 1 slide with role "cover" and useImage true (except the "bold" layout, where useImage may be true for a small circular accent). imagePrompts has exactly 1 prompt.`;
   }
@@ -133,12 +127,7 @@ function enforceDistinct(concepts: ConceptDirection[], format: ContentFormat, ta
     used.add(layout);
 
     let slides = c.slides;
-    if (format === "reel") {
-      const n = config.limits.reelScenes;
-      slides = slides.slice(0, n);
-      while (slides.length < n) slides.push({ role: "point", kicker: null, headline: c.name, body: null, bullets: null, stat: null, useImage: true });
-      slides = slides.map((s, j) => ({ ...s, role: j === 0 ? "cover" : j === n - 1 ? "cta" : "point", useImage: true, bullets: null, stat: null, body: j === 0 ? null : s.body }));
-    } else if (format === "single" || format === "story") {
+    if (format === "single" || format === "story") {
       slides = [{ ...(slides[0] ?? { kicker: null, body: null, bullets: null, stat: null }), role: "cover", useImage: true, headline: slides[0]?.headline ?? c.name }];
     } else {
       slides = slides.slice(0, 5);

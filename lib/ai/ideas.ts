@@ -49,7 +49,7 @@ export const IdeaCandidateSchema = z.object({
   hook: z.string().describe("Scroll-stopping first line, max 90 characters"),
   angle: z.string().describe("One or two sentences: what the post covers, the story structure, and why this audience cares"),
   objective: z.string().describe("The marketing objective in one short line, tied to the brand's goal (e.g. 'Earn saves from first-time buyers comparing finishes')"),
-  suggestedFormat: z.enum(["single", "carousel", "story", "reel"]),
+  suggestedFormat: z.enum(["single", "carousel", "story"]),
   visual: z.string().describe("Visual direction in one sentence: imagery, composition and mood"),
   cta: z.string().describe("The soft next step for the caption only (never on the design), max 80 characters"),
   why: z.string().describe("Why this is relevant for this business now, one sentence, max 160 characters"),
@@ -136,7 +136,7 @@ export async function generateIdeas(profile: BrandProfile, avoid: string[] = [],
     name: "content_ideas",
     system: `${STRATEGIST_RULES}
 
-Create 8 candidate ideas. ${focus ? `Every idea must use the pattern "${focus.name}" with genuinely different topics.` : "Use at least 6 different patterns and mix formats (include reels, carousels and single posts; stories optional)."} Pick the format that best fits each idea and the goal (see the goal playbook). ${focusTrend ? `Build every idea around ${focusTrend.ref} ("${focusTrend.title}") with trendRef "${focusTrend.ref}", each from a different angle and pattern.` : trends.length ? "Tie 1-2 ideas to a listed trend or seasonal moment only when the connection is natural; the rest are evergreen." : ""}
+Create 8 candidate ideas. ${focus ? `Every idea must use the pattern "${focus.name}" with genuinely different topics.` : "Use at least 6 different patterns and mix formats (include carousels and single posts; stories optional)."} Pick the format that best fits each idea and the goal (see the goal playbook). ${focusTrend ? `Build every idea around ${focusTrend.ref} ("${focusTrend.title}") with trendRef "${focusTrend.ref}", each from a different angle and pattern.` : trends.length ? "Tie 1-2 ideas to a listed trend or seasonal moment only when the connection is natural; the rest are evergreen." : ""}
 
 ${playbookBrief(goal)}
 
@@ -158,5 +158,5 @@ ${avoid.length ? `\nAlready suggested or created before (do not repeat these top
     idea.score = scoreIdea(idea, { goal: goal ?? null, relevance: c.brandRelevance, history, leadDays: lead });
     return idea;
   });
-  return pickRanked(ideas, count, { requireFormats: focus || focusTrend ? [] : ["reel", "carousel", "single"] });
+  return pickRanked(ideas, count, { requireFormats: focus || focusTrend ? [] : ["carousel", "single"] });
 }

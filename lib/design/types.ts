@@ -25,23 +25,6 @@ export const UPLOAD_ROLES = ["auto", "background", "subject", "style"] as const;
 export type UploadRole = (typeof UPLOAD_ROLES)[number];
 export type Surface = (typeof SURFACES)[number];
 
-export const IMAGE_MOTIONS = ["push-in", "pull-out", "pan-left", "pan-right", "pan-up", "still", "cinematic", "parallax"] as const;
-export type ImageMotion = (typeof IMAGE_MOTIONS)[number];
-export const TEXT_INS = ["rise", "fade", "slide-left", "drop"] as const;
-export type TextIn = (typeof TEXT_INS)[number];
-export const TRANSITIONS = ["fade", "dissolve", "slideleft", "slideup", "wipeleft", "smoothleft", "circleopen"] as const;
-export type Transition = (typeof TRANSITIONS)[number];
-
-export type AnimationConfig = {
-  sceneSec: number;
-  lastSceneSec: number;
-  transition: Transition;
-  transitionSec: number;
-  textIn: TextIn;
-  /** Image motions cycled across scenes. */
-  imageMotions: ImageMotion[];
-};
-
 export type TextSlotKey = "kicker" | "headline" | "body" | "bullets" | "stat";
 
 export type TextSlot = {
@@ -98,7 +81,6 @@ export type Theme = {
   style: ThemeStyle;
   text: TextSlot[];
   images: ImageSlot[];
-  animation: AnimationConfig;
   /** Extra direction for the creative director when this theme is chosen. */
   direction: string;
 };

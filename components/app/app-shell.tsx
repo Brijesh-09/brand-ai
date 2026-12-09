@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, GalleryHorizontalEnd, House, Library, Lock, LogOut, Menu, Palette, Plus, Smartphone, Square, TrendingUp } from "lucide-react";
+import { GalleryHorizontalEnd, House, Library, Lock, LogOut, Menu, Palette, Plus, Smartphone, Square, TrendingUp } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -26,7 +26,6 @@ const FORMATS = [
   { id: "single", label: "Post", icon: Square, hint: "4:5" },
   { id: "carousel", label: "Carousel", icon: GalleryHorizontalEnd, hint: "5 slides" },
   { id: "story", label: "Story", icon: Smartphone, hint: "9:16" },
-  { id: "reel", label: "Reel", icon: Clapperboard, hint: "Video" },
 ] as const;
 
 function NavLink({ item, active, locked, onNavigate }: { item: NavItem; active: boolean; locked: boolean; onNavigate?: () => void }) {

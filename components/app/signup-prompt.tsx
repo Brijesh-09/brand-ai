@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const BENEFITS = [
   "Save your brand profile and reuse it anytime",
   "Three distinct creative concepts per request",
-  "Carousels, 9:16 stories and motion reels",
+  "Carousels and 9:16 stories",
   "Regenerate any concept you don't love",
   "A content library with every design you've made",
 ];
@@ -37,7 +37,7 @@ export function SignupPrompt({ reason, className, onClose }: { reason: "limit" |
         <div>
           <p className="text-sm font-medium text-background/60">{reason === "limit" ? "You've used your free posts" : "Available with a free account"}</p>
           <h3 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            {reason === "limit" ? "Love what you see? Keep creating with a free account." : "Unlock carousels, stories, reels and your content library."}
+            {reason === "limit" ? "Love what you see? Keep creating with a free account." : "Unlock carousels, stories and your content library."}
           </h3>
           <p className="mt-3 text-background/70">Your brand profile and the posts you've made come with you. It takes 20 seconds.</p>
           <div className="mt-6 flex flex-wrap gap-3">

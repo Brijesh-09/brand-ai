@@ -43,7 +43,6 @@ function imagerySummary(a: NonNullable<ConceptView["validation"]>["assets"]) {
   const parts = [
     a.upload ? `${a.upload} your image${a.upload > 1 ? "s" : ""}` : "",
     a.brand ? `${a.brand} website photo${a.brand > 1 ? "s" : ""}` : "",
-    a.video ? `${a.video} video clip${a.video > 1 ? "s" : ""}` : "",
     a.stock ? `${a.stock} stock` : "",
     ai ? `${ai} AI image${ai > 1 ? "s" : ""}` : "",
     a.abstract ? `${a.abstract} designed backdrop${a.abstract > 1 ? "s" : ""}` : "",
@@ -53,14 +52,13 @@ function imagerySummary(a: NonNullable<ConceptView["validation"]>["assets"]) {
 
 const terminal = (s: string) => s === "succeeded" || s === "failed";
 
-const FORMAT_BADGE: Record<ContentFormat, string> = { single: "Single post", carousel: "Carousel · 5 slides", story: "Story · 9:16", reel: "Reel · video" };
+const FORMAT_BADGE: Record<ContentFormat, string> = { single: "Single post", carousel: "Carousel · 5 slides", story: "Story · 9:16" };
 const FORMAT_NOTE: Record<ContentFormat, string> = {
   single: "Each concept gets its own direction, imagery and layout.",
   carousel: "Carousels take a little longer: 15 slides across 3 concepts.",
   story: "Each story gets its own direction, imagery and layout.",
-  reel: "Reels take longest: we generate a shot per scene, then animate and encode each video.",
 };
-const isVertical = (f?: ContentFormat) => f === "story" || f === "reel";
+const isVertical = (f?: ContentFormat) => f === "story";
 
 export function GenerationView() {
   const { id } = useParams<{ id: string }>();
@@ -234,9 +232,9 @@ export function GenerationView() {
               )}
             >
               <span className={cn("relative w-11 shrink-0 overflow-hidden rounded-lg bg-muted", isVertical(data?.format) ? "aspect-[9/16]" : "aspect-[4/5]")}>
-                {(c.slides[0]?.posterUrl ?? c.slides[0]?.url) ? (
+                {c.slides[0]?.url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.slides[0].kind === "video" ? c.slides[0].posterUrl : c.slides[0].url} alt="" className="size-full object-cover" />
+                  <img src={c.slides[0].url} alt="" className="size-full object-cover" />
                 ) : !terminal(c.status) ? (
                   <span className="shimmer absolute inset-0" />
                 ) : null}
@@ -392,8 +390,7 @@ function ConceptDetails({
             open={editing}
             onOpenChange={setEditing}
             conceptId={concept.id}
-            format={format}
-            slideCount={format === "reel" ? (concept.sceneCount ?? 1) : concept.slides.length}
+            slideCount={concept.slides.length}
             currentSlide={slideIndex}
             onStarted={onVisualStarted}
           />
@@ -406,13 +403,8 @@ function ConceptDetails({
       {ready ? (
         <div className="mt-5 flex flex-wrap gap-2">
           <a href={`${base}?slide=${slideIndex + 1}`} className={cn(buttonVariants(), "h-10 rounded-full px-4")} download>
-            <Download className="size-4" /> {format === "carousel" ? `Download slide ${slideIndex + 1}` : format === "reel" ? "Download MP4" : "Download PNG"}
+            <Download className="size-4" /> {format === "carousel" ? `Download slide ${slideIndex + 1}` : "Download PNG"}
           </a>
-          {format === "reel" ? (
-            <a href={`${base}?cover=1`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-full px-4")} download>
-              <Download className="size-4" /> Cover image
-            </a>
-          ) : null}
           {format === "carousel" ? (
             <a href={`${base}?format=zip`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-full px-4")} download>
               <FileArchive className="size-4" /> All 5 slides (ZIP)
@@ -444,7 +436,7 @@ function ConceptDetails({
             <Check
               ok
               label={imagerySummary(v.assets)}
-              tip={`Visuals: ${v.assets.upload ?? 0} yours, ${v.assets.brand} from your website, ${v.assets.stock} stock photos, ${v.assets.video ?? 0} stock clips, ${v.assets.generated} AI-generated, ${v.assets.reused} reused, ${v.assets.abstract ?? 0} designed backdrops, ${v.assets.none} typography-only slides${v.assets.regenerated ? `, ${v.assets.regenerated} regenerated after an image check` : ""}${v.assets.missing ? `, ${v.assets.missing} unavailable` : ""}.`}
+              tip={`Visuals: ${v.assets.upload ?? 0} yours, ${v.assets.brand} from your website, ${v.assets.stock} stock photos, ${v.assets.generated} AI-generated, ${v.assets.reused} reused, ${v.assets.abstract ?? 0} designed backdrops, ${v.assets.none} typography-only slides${v.assets.regenerated ? `, ${v.assets.regenerated} regenerated after an image check` : ""}${v.assets.missing ? `, ${v.assets.missing} unavailable` : ""}.`}
             />
           ) : null}
           {v.repetition && !v.repetition.pass ? <Check ok={false} label="Similar to recent" tip={v.repetition.note ?? ""} /> : null}

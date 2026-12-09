@@ -1,7 +1,7 @@
 /**
  * Live AI pipeline without Supabase: crawl → brand analysis → ideas → concepts → proofread
  * → images (configured provider) → render + validation. Writes PNGs and a JSON report.
- *   npm run test:pipeline -- <website> <outDir> [single,carousel,story,reel|both] [sales|reach|engagement|trust]
+ *   npm run test:pipeline -- <website> <outDir> [single,carousel,story|both] [sales|reach|engagement|trust]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +14,6 @@ import { imageProvider } from "@/lib/images/registry";
 import { buildImagePrompt } from "@/lib/images/service";
 import { renderConcept } from "@/lib/render/render";
 import { normalizeWebsiteUrl } from "@/lib/security/url";
-import { videoProvider } from "@/lib/video";
 import type { ContentFormat } from "@/lib/schemas";
 
 const step = async <T>(label: string, fn: () => Promise<T>) => {
@@ -51,16 +50,11 @@ const step = async <T>(label: string, fn: () => Promise<T>) => {
       console.log(`  concept ${c + 1}: "${d.name}" layout=${d.layout} tone=${d.tone} slides=${d.slides.length} prompts=${d.imagePrompts.length}`);
       const images = withImages.includes(c)
         ? await step(`  images x${d.imagePrompts.length}`, () =>
-            Promise.all(d.imagePrompts.map(async (p) => (await decodeImage(await provider.generate({ prompt: buildImagePrompt(p), ...provider.normalizeSize(1080, format === "story" || format === "reel" ? 1920 : 1350) }))).data)),
+            Promise.all(d.imagePrompts.map(async (p) => (await decodeImage(await provider.generate({ prompt: buildImagePrompt(p), ...provider.normalizeSize(1080, format === "story" ? 1920 : 1350) }))).data)),
           )
         : d.imagePrompts.map(() => null);
       const r = await step("  render + validate", () => renderConcept({ format, profile, direction: d, images, logoPng, proofNotes: proofed[c].notes, proofChanged: proofed[c].changed }));
       r.slides.forEach((png, i) => fs.writeFileSync(path.join(out, `${format}-c${c + 1}-s${i + 1}.png`), png));
-      if (format === "reel") {
-        const v = await step("  animate + encode reel", () => videoProvider().renderReel(r.layers));
-        fs.writeFileSync(path.join(out, `reel-c${c + 1}.mp4`), v.mp4);
-        console.log(`    reel ${v.durationSec}s, ${(v.mp4.length / 1e6).toFixed(1)} MB`);
-      }
       console.log(`    validation: ${JSON.stringify(r.validation)}`);
       report[`${format}-c${c + 1}`] = { ...d, validation: r.validation };
     }
