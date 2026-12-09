@@ -1,5 +1,5 @@
 /**
- * Lumora design system: types shared by themes, compositions, the creative director and QA.
+ * PhiCanvas design system: types shared by themes, compositions, the creative director and QA.
  *
  * A Theme is a flexible design system (personality, typography, spacing, decoration, imagery
  * treatment, animation), not a template. It allows several Compositions (geometric layouts),

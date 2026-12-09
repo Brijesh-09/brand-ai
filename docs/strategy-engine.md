@@ -1,6 +1,6 @@
-# Lumora content strategy and trend engines
+# PhiCanvas content strategy and trend engines
 
-Lumora plans content like a social media strategist before the design engine makes it.
+PhiCanvas plans content like a social media strategist before the design engine makes it.
 
 ```
 brand profile + goal + region + history

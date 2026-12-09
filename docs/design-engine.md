@@ -1,4 +1,4 @@
-# Lumora design engine
+# PhiCanvas design engine
 
 The design engine turns a brand profile and a topic into finished Instagram content: posts (1080×1350), carousels and stories (1080×1920). Its output should look like a professional designer made it for that business. Code lives in `lib/design/`.
 

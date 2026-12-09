@@ -56,7 +56,7 @@
 }
 
 :root {
-  /* Lumora: warm paper neutrals, ink text, a single coral accent. */
+  /* PhiCanvas: warm paper neutrals, ink text, a single coral accent. */
   --background: oklch(0.985 0.004 75);
   --foreground: oklch(0.2 0.012 60);
   --card: oklch(1 0 0);

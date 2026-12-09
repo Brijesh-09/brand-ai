@@ -7,7 +7,7 @@ export function BetaBanner() {
       <span className="inline-flex items-center gap-1.5">
         <Sparkles className="size-3.5 shrink-0 text-brand" aria-hidden />
         <span>
-          <span className="font-semibold">Lumora is in beta.</span> Everything is free while we test, so expect some delays when creating content.
+          <span className="font-semibold">PhiCanvas is in beta.</span> Everything is free while we test, so expect some delays when creating content.
         </span>
       </span>
     </div>

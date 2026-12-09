@@ -39,7 +39,7 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.12}>
             <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground">
-              Enter your website. Lumora learns your business, colors, fonts and voice, then creates posts, carousels and stories you’d be proud to publish.
+              Enter your website. PhiCanvas learns your business, colors, fonts and voice, then creates posts, carousels and stories you’d be proud to publish.
             </p>
           </Reveal>
           <Reveal delay={0.18} className="mt-8 max-w-xl">

@@ -20,7 +20,7 @@ export const calendarSource: TrendSource = {
           title: e.title,
           summary: e.summary,
           category: e.category,
-          sourceName: "Lumora seasonal calendar",
+          sourceName: "PhiCanvas seasonal calendar",
           regions: e.regions,
           startsOn: o.start,
           endsOn: o.end,

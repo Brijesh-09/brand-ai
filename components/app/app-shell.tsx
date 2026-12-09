@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { AppLogo } from "./logo";
+import { SiteFooter } from "./site-footer";
 import { useMe } from "./me-provider";
 
 type NavItem = { href: string; label: string; icon: typeof House; userOnly?: boolean; match?: (p: string) => boolean };
@@ -219,6 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </SheetContent>
         </Sheet>
         <main className="flex flex-1 flex-col">{children}</main>
+        <SiteFooter compact />
       </div>
     </div>
   );

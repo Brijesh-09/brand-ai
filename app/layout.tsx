@@ -10,8 +10,8 @@ const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Lumora — Instagram content that looks like your brand", template: "%s · Lumora" },
-  description: "Enter your website. Lumora learns your brand and creates posts, carousels and stories that look like you made them.",
+  title: { default: "PhiCanvas — Instagram content that looks like your brand", template: "%s · PhiCanvas" },
+  description: "Enter your website. PhiCanvas learns your brand and creates posts, carousels and stories that look like you made them.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

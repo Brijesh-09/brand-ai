@@ -1,6 +1,6 @@
-# Lumora: brand-aware Instagram content creator
+# PhiCanvas: brand-aware Instagram content creator
 
-Enter a website, and Lumora learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts, five-slide carousels and 9:16 stories that look like the brand made them.
+Enter a website, and PhiCanvas learns the business and its brand (products, audience, positioning, logo, colors, fonts, voice). It then designs Instagram posts, five-slide carousels and 9:16 stories that look like the brand made them.
 
 > **Beta:** this branch (`main`) is the free beta and has no video. Reels, stock video and motion rendering live on the `full-version` branch.
 

@@ -26,4 +26,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
-export const APP_NAME = "Lumora";
+export const APP_NAME = "PhiCanvas";
+
+/** Where the "Send feedback" link sends mail (override with NEXT_PUBLIC_FEEDBACK_EMAIL). */
+export const FEEDBACK_EMAIL = process.env.NEXT_PUBLIC_FEEDBACK_EMAIL || "brijeshkori22@gmail.com";

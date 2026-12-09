@@ -1,7 +1,7 @@
 import type { ImageSlot, TextSlot, Theme } from "./types";
 
 /**
- * Lumora's original design themes. Brand colors, fonts and logos are always injected at render
+ * PhiCanvas's original design themes. Brand colors, fonts and logos are always injected at render
  * time; themes define personality, hierarchy, spacing, composition choices and motion.
  */
 
