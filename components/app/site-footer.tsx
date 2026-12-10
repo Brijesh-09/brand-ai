@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageSquareText } from "lucide-react";
+import Link from "next/link";
 import { APP_NAME, FEEDBACK_EMAIL } from "@/lib/client/api";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo";
@@ -30,6 +31,13 @@ export function SiteFooter({ compact = false, className }: { compact?: boolean; 
           <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <LogoMark className="size-6" />
             <span>{APP_NAME} · Free beta</span>
+            <span aria-hidden>·</span>
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-foreground">
+              Terms
+            </Link>
           </div>
           {compact ? null : (
             // IndieShip launch badge (shows live upvotes; needed for the IndieShip home page listing).

@@ -21,7 +21,10 @@ export function ScanFlow() {
   const router = useRouter();
   const { refresh } = useMe();
   const [job, setJob] = useState<JobView | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState<false | "missing" | "sign_in">(false);
+  // Opened from another device or browser: the scan belongs to someone else's guest session.
+  const [shared, setShared] = useState(false);
+  const [continueError, setContinueError] = useState<string | null>(null);
   const [website, setWebsite] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [goal, setGoal] = useState<GoalId | null>(null);
@@ -33,19 +36,32 @@ export function ScanFlow() {
   const [started] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);
 
-  const running = !notFound && (!job || job.status === "queued" || job.status === "running");
+  const running = !notFound && !continueError && (!job || job.status === "queued" || job.status === "running");
 
   usePoll(
     async () => {
       try {
-        const j = await api<JobView>(`/api/jobs/${jobId}`);
+        const j = await api<JobView & { shared?: boolean; website?: string | null }>(`/api/jobs/${jobId}`);
         setJob(j);
+        if (j.shared) {
+          setShared(true);
+          if (j.website) setWebsite(j.website);
+        }
         if (j.status === "succeeded") {
+          if (j.shared) {
+            // Copy the finished brand profile to this device, then carry on as usual.
+            try {
+              await api(`/api/scan/${jobId}/continue`, { method: "POST" });
+            } catch (err) {
+              setContinueError((err as Error).message);
+              return;
+            }
+          }
           void refresh(); // the scan may have issued a guest id: show the free-post allowance
           setTimeout(() => router.replace("/brand"), 900);
         }
       } catch (err) {
-        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        if (err instanceof ApiError && err.status === 404) setNotFound(err.code === "sign_in" ? "sign_in" : "missing");
       }
     },
     1400,
@@ -55,7 +71,7 @@ export function ScanFlow() {
   useEffect(() => {
     api<{ brand: BrandView | null }>("/api/brand")
       .then((r) => {
-        setWebsite(r.brand?.websiteUrl ?? null);
+        if (r.brand?.websiteUrl) setWebsite((w) => w ?? r.brand!.websiteUrl);
         if (r.brand?.goal) setGoal(r.brand.goal as GoalId);
       })
       .catch(() => {});
@@ -87,13 +103,18 @@ export function ScanFlow() {
     }
   }
 
-  if (notFound) {
+  if (notFound || continueError) {
+    const signIn = notFound === "sign_in";
     return (
       <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-4 py-24 text-center">
-        <h1 className="text-2xl font-semibold">We couldn't find this scan</h1>
-        <p className="mt-2 text-muted-foreground">It may have expired or belong to another browser.</p>
-        <Link href="/" className={cn(buttonVariants(), "mt-6 h-10 rounded-full px-5")}>
-          Start a new scan
+        <h1 className="text-2xl font-semibold">{signIn ? "Sign in to see this scan" : continueError ? "We couldn't open this scan here" : "We couldn't find this scan"}</h1>
+        <p className="mt-2 text-muted-foreground">
+          {signIn
+            ? "This brand belongs to an account. Sign in with the same email to pick up where you left off on any device."
+            : (continueError ?? "The link may be incomplete or the scan was removed. You can scan your website again in about a minute.")}
+        </p>
+        <Link href={signIn ? `/login?next=${encodeURIComponent("/brand")}` : "/"} className={cn(buttonVariants(), "mt-6 h-10 rounded-full px-5")}>
+          {signIn ? "Sign in" : "Start a new scan"}
         </Link>
       </div>
     );
@@ -132,6 +153,7 @@ export function ScanFlow() {
                 {job?.status === "succeeded" ? "Your brand profile is ready" : `Getting to know ${domain}`}
               </h1>
               <p className="mt-2 text-muted-foreground">{job?.status === "succeeded" ? "Taking you to review it…" : "Usually under a minute."}</p>
+              {shared ? <p className="mt-2 text-sm text-muted-foreground">Continuing the scan you started on another device. We'll save the brand profile here too.</p> : null}
 
               <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-muted">
                 <motion.div className="h-full rounded-full bg-gradient-brand" initial={{ width: "3%" }} animate={{ width: `${progress}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
@@ -152,7 +174,7 @@ export function ScanFlow() {
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground/70">{elapsed}s</span>
               </div>
 
-              {job?.status !== "succeeded" ? (
+              {job?.status !== "succeeded" && !shared ? (
                 <div className="mt-8">
                   <p className="mb-3 text-sm font-medium">{goal ? "Got it. We'll tailor every post to this." : "Meanwhile, what's your main goal?"}</p>
                   <GoalPicker value={goal} onChange={pickGoal} />

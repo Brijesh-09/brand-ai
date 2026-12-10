@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowRight, Loader2, Mail, MailCheck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -145,6 +146,17 @@ export function AuthForm() {
         {busy === "link" ? <Loader2 className="animate-spin" /> : <Mail />} Email me a sign-in link
       </Button>
       {mode === "signup" ? <p className="mt-5 text-center text-xs text-muted-foreground">Anything you created as a guest is saved to your new account.</p> : null}
+      <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+        By {mode === "signup" ? "creating an account" : "continuing"}, you agree to our{" "}
+        <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </div>
   );
 }
