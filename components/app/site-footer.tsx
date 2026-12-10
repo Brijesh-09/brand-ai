@@ -26,9 +26,18 @@ export function SiteFooter({ compact = false, className }: { compact?: boolean; 
   return (
     <footer className={cn("border-t border-border/70", compact ? "px-4 py-5 sm:px-6" : "px-4 py-10 sm:px-6", className)}>
       <div className={cn("mx-auto flex w-full max-w-6xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between")}>
-        <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-          <LogoMark className="size-6" />
-          <span>{APP_NAME} · Free beta</span>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+            <LogoMark className="size-6" />
+            <span>{APP_NAME} · Free beta</span>
+          </div>
+          {compact ? null : (
+            // IndieShip launch badge (shows live upvotes; needed for the IndieShip home page listing).
+            <a href="https://indieship.app/products/phicanvas" target="_blank" rel="noopener" className="w-fit">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="https://indieship.app/badges/phicanvas.svg?theme=light" alt="Featured on IndieShip" width={260} height={54} className="h-auto max-w-full" />
+            </a>
+          )}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
           <p className="text-sm text-muted-foreground">Have an idea or found a bug? We read every message.</p>
