@@ -40,11 +40,18 @@ export function SiteFooter({ compact = false, className }: { compact?: boolean; 
             </Link>
           </div>
           {compact ? null : (
-            // IndieShip launch badge (shows live upvotes; needed for the IndieShip home page listing).
-            <a href="https://indieship.app/products/phicanvas" target="_blank" rel="noopener" className="w-fit">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://indieship.app/badges/phicanvas.svg?theme=light" alt="Featured on IndieShip" width={260} height={54} className="h-auto max-w-full" />
-            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* IndieShip launch badge (shows live upvotes; needed for the IndieShip home page listing). */}
+              <a href="https://indieship.app/products/phicanvas" target="_blank" rel="noopener" className="w-fit">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="https://indieship.app/badges/phicanvas.svg?theme=light" alt="Featured on IndieShip" width={260} height={54} className="h-auto max-w-full" />
+              </a>
+              {/* wentlive.today listing badge (attributes must stay exactly as provided). */}
+              <a href="https://wentlive.today/" title="Listed on wentlive.today">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="https://wentlive.today/badges/8cb5c4e8-5e79-4a0b-96bb-7ec376960c42/dark.svg" alt="Listed on wentlive.today" width="240" height="64" />
+              </a>
+            </div>
           )}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
