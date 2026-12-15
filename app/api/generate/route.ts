@@ -10,6 +10,7 @@ import { ownedUploads } from "@/lib/uploads/service";
 import { UploadRoleSchema } from "@/lib/uploads/types";
 import { ownerColumns, requireViewer } from "@/lib/security/identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { track } from "@/lib/track";
 import { releaseUsage, reserveUsage } from "@/lib/usage";
 import { currentBrandRow } from "@/lib/views";
 
@@ -57,7 +58,12 @@ export const POST = handle(async (req: Request) => {
     await db.from("usage_events").update({ ref_id: gen.id }).eq("id", usageId);
 
     const jobId = await createJob({ kind: "generate", viewer, brandId: brand.id, generationId: gen.id, steps: GENERATE_STEPS });
-    after(() => runGeneration(jobId, gen.id, usageId, viewer.subject));
+    const then = await track("post", viewer);
+    after(async () => {
+      await runGeneration(jobId, gen.id, usageId, viewer.subject);
+      const { data } = await db.from("generations").select("status").eq("id", gen.id).maybeSingle();
+      if (data?.status === "succeeded" || data?.status === "partial") await then("post_done");
+    });
     return json({ generationId: gen.id, jobId });
   } catch (err) {
     await releaseUsage(usageId);

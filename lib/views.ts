@@ -128,6 +128,7 @@ export function conceptView(c: Record<string, unknown>, urls: Record<string, str
     validation: (c.validation as ValidationReport) ?? null,
     error: (c.error as string) ?? null,
     version: (c.version as number) ?? 1,
+    shareId: (c.share_id as string | null) ?? null,
     // Visual editing needs the design engine's stored image plan.
     editable: (d as { engine?: string } | null)?.engine === "design-v1",
     sceneCount: ((d as { slideImages?: unknown[] } | null)?.slideImages ?? []).length || null,

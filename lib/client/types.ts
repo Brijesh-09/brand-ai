@@ -7,6 +7,8 @@ export type Me = {
     posts: { used: number; limit: number; unit: "posts" | "generations"; period: string };
     regenerations: { used: number; limit: number } | null;
   } | null;
+  /** The owner: can open /stats. */
+  isAdmin?: boolean;
   limits: { guestPosts: number; guestConceptsPerRequest: number };
   setup: { missing: string[] };
   features?: { stock: boolean; stockProviders: string[] };

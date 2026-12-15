@@ -4,6 +4,7 @@ import type { ConceptDirection, SlideFile } from "@/lib/schemas";
 import { peekViewer } from "@/lib/security/identity";
 import { downloadFile } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { track } from "@/lib/track";
 import { assertOwns } from "@/lib/views";
 
 function slugify(s: string) {
@@ -26,6 +27,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/concepts/
   const base = slugify((concept!.direction as ConceptDirection | null)?.name ?? gen.topic);
 
   const params = new URL(req.url).searchParams;
+  await track("download", viewer);
   if (params.get("format") === "zip") {
     const files: Record<string, Uint8Array> = {};
     const bufs = await Promise.all(slides.map((s) => downloadFile(s.path)));

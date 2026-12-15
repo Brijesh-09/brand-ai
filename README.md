@@ -75,6 +75,13 @@ URL → crawl (SSRF-safe) → brand analysis (Gemini, vision) → brand profile 
 
 Limits are enforced server-side by the atomic `reserve_usage` Postgres function. Guests are limited per signed guest cookie **and** per hashed IP per day, so clearing cookies does not reset the limit. When a guest signs up, their brand and posts move to the new account. Every limit can be changed with an environment variable (see `.env.example`).
 
+## Stats and share links
+
+Run `supabase/migrations/20261215000000_funnel_and_sharing.sql`. It adds public share links and the `events` table.
+
+- **Stats** (`/stats`): the funnel from visit to download, where people came from, and who opened a shared post. Only accounts in `ADMIN_EMAILS` can open it, and their activity isn't counted. Add `?ref=name` to a link to track it as a source. Tracking sets no cookies and is recorded in production only (override with `TRACK_EVENTS`).
+- **Share links** (`/p/<id>`): **Share link** on a finished design creates a public page with its own link preview. The owner can turn it off at any time.
+
 ## Scripts
 
 ```bash

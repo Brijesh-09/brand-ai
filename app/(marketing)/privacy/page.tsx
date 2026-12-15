@@ -35,6 +35,11 @@ export default function PrivacyPage() {
             can try {APP_NAME} without an account and the free limits can’t be abused.
           </li>
           <li>
+            <b>Product statistics:</b> which steps people reach (for example visited, scanned, downloaded), the site or link they came from, and an anonymous visitor code. The code is
+            made from the date, IP address and browser type, changes every day and can’t be turned back into them. If you have scanned a website or have an account, steps are also
+            linked to your visitor ID or account. These stay in our own database and are only used to improve {APP_NAME}.
+          </li>
+          <li>
             <b>Feedback:</b> if you email us, we receive your message and email address.
           </li>
         </ul>
@@ -48,6 +53,10 @@ export default function PrivacyPage() {
           <li>To apply usage limits, prevent abuse and keep the service secure.</li>
           <li>To answer your messages and improve {APP_NAME}.</li>
         </ul>
+        <p>
+          Your designs are private unless you choose “Share link”. Anyone with that link can then see the design, its caption and the business name and website it was made from, until you
+          turn the link off.
+        </p>
         <p>We do not sell your information, show ads or use advertising trackers.</p>
       </section>
 

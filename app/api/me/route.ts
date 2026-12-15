@@ -1,6 +1,7 @@
 import { config, missingEnv } from "@/lib/config";
 import { handle, json } from "@/lib/http";
 import { peekViewer } from "@/lib/security/identity";
+import { isAdmin } from "@/lib/track";
 import { usageSummary } from "@/lib/usage";
 import { stockEnabled, stockProviders } from "@/lib/design/stock";
 
@@ -11,6 +12,7 @@ export const GET = handle(async () => {
   return json({
     viewer: viewer ? { kind: viewer.kind, email: viewer.kind === "user" ? viewer.email : null } : { kind: "anonymous", email: null },
     usage,
+    isAdmin: isAdmin(viewer),
     limits: { guestPosts: config.limits.guestPosts, guestConceptsPerRequest: config.limits.guestConceptsPerRequest },
     setup: { missing },
     features: { stock: stockEnabled(), stockProviders: stockProviders() },

@@ -1,7 +1,9 @@
 import { Brain, Download, Globe, Layers, LayoutTemplate, PenLine, ScanSearch, ShieldCheck, Type, Wand2 } from "lucide-react";
+import { Examples } from "@/components/landing/examples";
 import { HeroVisual } from "@/components/landing/hero-visual";
 import { Reveal } from "@/components/landing/reveal";
 import { UrlForm } from "@/components/landing/url-form";
+import { TrackView } from "@/components/share/track-view";
 
 const STEPS = [
   { icon: Globe, title: "Enter your website", body: "Paste your URL. No signup, no brand kit, no uploads needed." },
@@ -21,6 +23,7 @@ const FEATURES = [
 export default function Home() {
   return (
     <div className="relative overflow-hidden">
+      <TrackView name="visit" />
       <div className="bg-dots pointer-events-none absolute inset-x-0 top-0 h-[720px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
 
       <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-14 sm:px-6 md:pt-20 lg:grid-cols-[1.1fr_1fr]">
@@ -49,6 +52,8 @@ export default function Home() {
         </div>
         <HeroVisual />
       </section>
+
+      <Examples />
 
       <section className="relative border-y border-border/60 bg-muted/30">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">

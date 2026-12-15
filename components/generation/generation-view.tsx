@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useMe } from "@/components/app/me-provider";
 import { SignupPrompt } from "@/components/app/signup-prompt";
 import { StepList, stepProgress } from "@/components/scan/step-list";
+import { ShareLink } from "@/components/share/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePoll } from "@/hooks/use-poll";
@@ -309,6 +310,7 @@ export function GenerationView() {
               isUser={isUser}
               regenerating={regenerating === concept.id || (!terminal(concept.status) && concept.slides.length > 0)}
               onRegenerate={() => regenerate(concept)}
+              onShare={(shareId) => setData((d) => (d ? { ...d, concepts: d.concepts.map((x) => (x.id === concept.id ? { ...x, shareId } : x)) } : d))}
               onVisualStarted={() => {
                 setRegenerating(concept.id);
                 setData((d) => (d ? { ...d, concepts: d.concepts.map((x) => (x.id === concept.id ? { ...x, status: "imaging", error: null } : x)) } : d));
@@ -350,6 +352,7 @@ function ConceptDetails({
   isUser,
   regenerating,
   onRegenerate,
+  onShare,
   onVisualStarted,
 }: {
   concept: ConceptView;
@@ -358,6 +361,7 @@ function ConceptDetails({
   isUser: boolean;
   regenerating: boolean;
   onRegenerate: () => void;
+  onShare: (shareId: string | null) => void;
   onVisualStarted: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -410,6 +414,7 @@ function ConceptDetails({
               <FileArchive className="size-4" /> All 5 slides (ZIP)
             </a>
           ) : null}
+          <ShareLink key={concept.id} conceptId={concept.id} shareId={concept.shareId} onChange={onShare} />
         </div>
       ) : null}
 

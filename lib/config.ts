@@ -1,4 +1,5 @@
 import "server-only";
+import { FEEDBACK_EMAIL } from "@/lib/client/api";
 
 function int(name: string, fallback: number) {
   const raw = process.env[name];
@@ -73,6 +74,17 @@ export const config = {
   },
   security: {
     guestSecret: process.env.GUEST_TOKEN_SECRET,
+  },
+  admin: {
+    /** Accounts that can open /stats; their own activity is left out of the numbers. */
+    emails: (process.env.ADMIN_EMAILS || FEEDBACK_EMAIL)
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  },
+  tracking: {
+    /** Development usually shares the live database, so only production records funnel events by default. */
+    enabled: process.env.TRACK_EVENTS ? process.env.TRACK_EVENTS === "true" : process.env.NODE_ENV === "production",
   },
   limits: {
     /** Total single posts a guest can generate (lifetime of the guest id). */

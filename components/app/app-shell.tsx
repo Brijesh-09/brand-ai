@@ -1,6 +1,6 @@
 "use client";
 
-import { GalleryHorizontalEnd, House, Library, Lock, LogOut, Menu, Palette, Plus, Smartphone, Square, TrendingUp } from "lucide-react";
+import { ChartNoAxesColumn, GalleryHorizontalEnd, House, Library, Lock, LogOut, Menu, Palette, Plus, Smartphone, Square, TrendingUp } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -106,6 +106,11 @@ function Account() {
           <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {me.isAdmin ? (
+          <DropdownMenuItem onClick={() => router.push("/stats")}>
+            <ChartNoAxesColumn /> Stats
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           onClick={async () => {
             await createClient().auth.signOut();

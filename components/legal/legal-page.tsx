@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const LEGAL_UPDATED = "December 10, 2026";
+export const LEGAL_UPDATED = "December 15, 2026";
 
 /** Shared layout for the privacy policy and terms: readable measure, clear headings. */
 export function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {

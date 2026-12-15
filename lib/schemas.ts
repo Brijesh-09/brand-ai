@@ -155,6 +155,8 @@ export type ConceptView = {
   validation: ValidationReport | null;
   error: string | null;
   version: number;
+  /** Set while the design has a public link (/p/<shareId>). */
+  shareId: string | null;
   /** Visuals can be swapped without regenerating (design-engine concepts). */
   editable?: boolean;
   /** Slides in the design. */

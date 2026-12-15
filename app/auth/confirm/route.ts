@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/app/utils/supabase/server";
 import { claimGuestWork } from "@/lib/claim";
 import { verifyClaimToken } from "@/lib/security/identity";
+import { trackSignup } from "@/lib/track";
 
 /** Email confirmation links using the token_hash template. */
 export async function GET(request: NextRequest) {
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.verifyOtp({ type, token_hash });
     if (!error && data.user) {
+      await trackSignup(data.user);
       await claimGuestWork(data.user.id, verifyClaimToken(url.searchParams.get("claim"))).catch(() => null);
       return NextResponse.redirect(new URL(next, url.origin));
     }

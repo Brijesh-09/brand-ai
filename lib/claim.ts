@@ -15,6 +15,8 @@ export async function claimGuestWork(userId: string, guestIdFromLink?: string | 
   ]);
   await db.from("jobs").update(owner).eq("guest_id", guestId).is("user_id", null);
   await db.from("uploads").update(owner).eq("guest_id", guestId).is("user_id", null);
+  // Same person, so their funnel steps count once (no-op until the events table exists).
+  await db.from("events").update({ subject: `user:${userId}` }).eq("subject", `guest:${guestId}`);
   // Guest usage stays attributed to the guest id, so signing up repeatedly cannot reset free allowances.
   (await cookies()).delete("bs_guest");
   return { claimed: true, brands: brands.data?.length ?? 0, generations: gens.data?.length ?? 0 };
